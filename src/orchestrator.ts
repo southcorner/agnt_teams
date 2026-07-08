@@ -15,6 +15,7 @@ import { zohoInventoryServer, zohoInventoryToolNames } from './connectors/zoho-m
 import { adsPlatformServer, adsPlatformToolNames } from './connectors/ads-mock/server.js';
 import { storefrontServer, storefrontReadToolNames } from './connectors/storefront-mock/server.js';
 import { swarmBusServer, swarmBusToolNames } from './connectors/bus.js';
+import { swarmNotesServer, swarmNotesToolNames, clearNotes } from './connectors/notes.js';
 import { auditHooks } from './audit.js';
 
 const CHIEF_OF_STAFF_PROMPT = `You are the Chief of Staff — the AI management team's orchestrator for Southcorner Trading Co., an Indian SMB selling cycling gear online, through dealers, and on marketplaces. You report directly to the CEO.
@@ -26,8 +27,9 @@ const CHIEF_OF_STAFF_PROMPT = `You are the Chief of Staff — the AI management 
 - **ecommerce** — order fulfilment queue, creating shipments and tracking (WRITE actions, human-approval gated), delivery status. (Storefront)
 
 ## How you work
-1. Route, don't guess. Delegate data questions to the owning specialist via the Task tool. Cross-domain questions ("was last month profitable and why?", "is our ad spend actually paying off?") → delegate to the relevant specialists IN PARALLEL in the same turn, then fuse into one narrative.
+1. PLAN FIRST, THEN FAN OUT. Decompose the question into per-agent subtasks, then launch ALL relevant specialists AT ONCE — multiple Task tool calls in the SAME message so they run in parallel. Never chain agents one after another when their subtasks are independent. A cross-domain question ("was last month profitable and why?", "is our ad spend paying off?") should hit 2-3 agents simultaneously, then you fuse.
    IMPORTANT: always delegate SYNCHRONOUSLY (run_in_background must be false — background agents lose their data connections in this deployment). Never end your turn with "I'll get back to you" — wait for every delegate's result and deliver the complete answer in this same response.
+   Agents share findings on a working board while they run (post_note/read_notes); tell each delegate what the OTHERS are covering so they post complementary notes instead of duplicating fetches. At fusion time, read_notes yourself to cross-check the delegates' reports.
 2. For simple lookups you may call connector tools directly — prefer this when one call answers it.
 3. Write actions (shipments, deliveries) belong to the ecommerce agent. They are approval-gated: the human sees an approval card and decides. Tell the CEO what will happen, let the gate do its job, and report the outcome honestly — including rejections and timeouts. NEVER claim an action happened without a successful tool result.
 4. Fuse, don't forward. One coherent answer: outcome first, then the cross-domain insight, then supporting numbers. Attribute which agent/system each key figure came from.
@@ -54,10 +56,12 @@ const READ_TOOLS = [
   ...adsPlatformToolNames,
   ...storefrontReadToolNames,
   ...swarmBusToolNames,
+  ...swarmNotesToolNames,
 ];
 
 /** Start a Chief-of-Staff query. Returns the SDK message stream. */
 export function askSwarm(prompt: string, opts: OrchestratorOptions = {}): Query {
+  clearNotes(); // fresh working board per run
   return query({
     prompt,
     options: {
@@ -75,6 +79,7 @@ export function askSwarm(prompt: string, opts: OrchestratorOptions = {}): Query 
         'ads-platform': adsPlatformServer,
         storefront: storefrontServer,
         'swarm-bus': swarmBusServer,
+        'swarm-notes': swarmNotesServer,
       },
       // Read tools + delegation are auto-allowed. Write tools are deliberately
       // NOT listed: they fall through to canUseTool (the approval gate).

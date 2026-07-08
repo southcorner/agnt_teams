@@ -71,7 +71,13 @@ app.post('/api/chat', async (req, res) => {
 
   const q = askSwarm(message, { resumeSessionId: sessionId, canUseTool: gate });
   req.on('close', () => {
+    // Client stopped the run: kill the query and auto-reject any approvals it raised.
     q.interrupt().catch(() => {});
+    for (const id of raisedApprovals) {
+      resolveApproval(id, 'reject', 'run stopped by user');
+      approvalStreams.delete(id);
+    }
+    auditWrite({ event: 'RunStopped', resumed_session: sessionId ?? null });
   });
 
   try {

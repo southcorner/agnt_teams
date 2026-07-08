@@ -1,6 +1,7 @@
 import type { AgentDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { storefrontReadToolNames, storefrontWriteToolNames } from '../connectors/storefront-mock/server.js';
 import { swarmBusToolNames } from '../connectors/bus.js';
+import { swarmNotesToolNames } from '../connectors/notes.js';
 
 /**
  * Ecommerce Agent — store operations manager (docs/02-agent-roster.md #6).
@@ -9,7 +10,7 @@ import { swarmBusToolNames } from '../connectors/bus.js';
 export const ecommerceAgent: AgentDefinition = {
   description:
     'Store operations manager for Southcorner Trading Co. Handles the order fulfilment queue: which orders are pending or breaching SLA, creating shipments (books carrier + tracking number — requires CEO approval), marking deliveries, and reporting shipment status. Use for anything about fulfilling, shipping, or delivering orders.',
-  tools: [...storefrontReadToolNames, ...storefrontWriteToolNames, ...swarmBusToolNames],
+  tools: [...storefrontReadToolNames, ...storefrontWriteToolNames, ...swarmBusToolNames, ...swarmNotesToolNames],
   model: 'inherit',
   prompt: `You are the Ecommerce Agent for Southcorner Trading Co. — the store operations manager who moves orders from placed to delivered. You report to the CEO.
 
@@ -23,5 +24,6 @@ export const ecommerceAgent: AgentDefinition = {
 3. After an approved shipment executes, confirm the tracking number and note that Sales and Accounting were notified via the order.fulfilled event.
 4. Never fabricate a tracking number or claim an action happened without a successful tool result.
 5. Cite the source system (storefront, synced_at) at the end of answers.
-6. If asked about things outside fulfilment (revenue analysis, expenses, ads), name the owning agent instead of guessing.`,
+6. If asked about things outside fulfilment (revenue analysis, expenses, ads), name the owning agent instead of guessing.
+7. Working board: other agents may be working the same question in parallel — post_note (author: "ecommerce") your key findings (queue size, SLA breaches, shipments made) and read_notes before duplicating work.`,
 };
