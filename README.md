@@ -8,7 +8,30 @@ Agents don't work in silos. The Marketing agent reads Sales data to suggest camp
 
 ## Status
 
-**Stage 1 — Feature definition.** This repository currently contains the full feature documentation. No application code yet. See the [roadmap](docs/08-roadmap.md) for what comes next.
+**Stage 2 — Pilot MVP (in progress).** The Chief-of-Staff orchestrator with **Sales** and **Accounting** agents is live over a **mock Zoho connector** (deterministic fixture data for a fictional pilot, Southcorner Trading Co.), with a web chat interface and an append-only audit log. Swap the mock connector for the real Zoho one and the agents work unchanged. See the [roadmap](docs/08-roadmap.md).
+
+### Run it
+
+Requires Node 20+, and either [Claude Code](https://claude.com/claude-code) logged in or `ANTHROPIC_API_KEY` set (the swarm runs on the Claude Agent SDK).
+
+```bash
+npm install
+npm run dev          # web chat at http://localhost:3141
+npm run ask -- "Was last month profitable? Why?"   # one-off CLI question
+```
+
+Try: *"How did we do this month vs last month?"*, *"Which products are at stockout risk?"*, *"Who owes us money?"*, *"What's our cash runway?"* — cross-domain questions get delegated to both agents in parallel and fused into one answer, with every number cited to its source system.
+
+### Code layout
+
+| Path | What it is |
+|---|---|
+| `src/orchestrator.ts` | Chief-of-Staff: routing, delegation, answer fusion |
+| `src/agents/` | Sales + Accounting agent definitions (prompt + scoped tools) |
+| `src/connectors/zoho-mock/` | Mock Zoho Books + Inventory MCP servers over fixture data — the `accounting-ledger` and `order-source` capability contracts |
+| `src/audit.ts` | Append-only JSONL audit log via SDK hooks (`audit/`) |
+| `src/server.ts` + `web/` | Express + SSE chat server and single-page chat UI |
+| `src/cli.ts` | Terminal one-shot: `npm run ask -- "…"` |
 
 ## Documentation
 

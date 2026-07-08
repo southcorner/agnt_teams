@@ -7,14 +7,22 @@ Six phases, each shippable and useful on its own. Built for one pilot company fi
 - This documentation set: vision, roster, collaboration model, architecture, interface, integrations, security, roadmap.
 - **Exit criteria:** stakeholder sign-off on the agent roster and v1 scope; pilot company's actual platform stack confirmed (which determines Phase 2 connector picks).
 
-## Phase 2 — Connector layer + first two agents (pilot MVP)
+## Phase 2 — Connector layer + first two agents (pilot MVP) 🔨 in progress
 
 **Goal:** the CEO asks real questions about real data and gets sourced answers.
 
-- Repo scaffolding: Claude Agent SDK orchestrator service, agent-config format, Postgres snapshot store, audit log.
-- **2–3 connectors matching the pilot's stack** (likely Shopify + the pilot's accounting system, given the ecommerce context) with the shared capability contract test suite.
-- **Sales Agent + Accounting Agent** (read-only) — the two highest-visibility analysts, and together they unlock the flagship expense-vs-sales P&L collaboration.
-- Minimal chat interface (could be CLI/simple web) with citations; no dashboard yet.
+**Decisions taken (July 2026):** pilot stack is **Zoho Books (accounting) + Zoho Inventory (orders/sales)**; development runs **mock-first** — the mock connector implements the same capability contracts (`accounting-ledger`, `order-source`, `inventory`) over deterministic fixture data, so real Zoho credentials swap in later with zero agent changes. Chat interface: simple web chat.
+
+**Built so far** (in this repo, `src/`):
+- ✅ Claude Agent SDK orchestrator (Chief-of-Staff) with parallel delegation and answer fusion.
+- ✅ **Sales Agent + Accounting Agent** (read-only) with scoped tool access — the flagship expense-vs-sales P&L collaboration works.
+- ✅ Mock Zoho Books + Zoho Inventory connectors as in-process MCP servers (P&L, expenses, AR/AP aging, cash position, orders, sales summaries, stock health, SKU velocity).
+- ✅ Web chat (`npm run dev`) with live activity feed and citations; CLI (`npm run ask`).
+- ✅ Append-only JSONL audit log of every tool call and delegation (SDK hooks).
+
+**Remaining in Phase 2:**
+- Real Zoho connector (OAuth, live API) implementing the same tool contracts + contract test suite validating mock and real against the same assertions.
+- Snapshot store (defer Postgres until the real connector lands; fixture data doesn't need it).
 - **Exit criteria:** daily use by the CEO for sales and finance questions; answer accuracy validated against manual reports for one full month-end.
 
 ## Phase 3 — Swarm mechanics + next agents
