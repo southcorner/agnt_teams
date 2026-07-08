@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>agnt_teams — demo recording</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --text: #e8eaf0;
+    --muted: #8b93a7; --accent: #4f8cff; --user: #2a3550; --border: #262b36;
+    --ok: #3ecf8e; --amber: #f0c552; --purple: #b07cff;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #07080c; }
+  body { font: 15px/1.55 "Segoe UI", system-ui, sans-serif; color: var(--text); }
+
+  /* ---------- camera rig ---------- */
+  #camera { width: 1920px; height: 1080px; transform-origin: 0 0; transition: transform 1.4s cubic-bezier(.45,.05,.2,1); }
+  #desktop { width: 1920px; height: 1080px; background: radial-gradient(1200px 700px at 35% 20%, #141a2e 0%, #07080c 70%); position: relative; }
+
+  /* ---------- browser window ---------- */
+  #bwin { position: absolute; left: 70px; top: 46px; width: 1780px; height: 988px; background: var(--bg);
+          border-radius: 14px; box-shadow: 0 40px 120px rgba(0,0,0,.65), 0 0 0 1px #2a3040; overflow: hidden; }
+  #bbar { height: 44px; background: #191d26; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  #burl { flex: 0 0 420px; margin-left: 14px; background: #10131a; border-radius: 8px; padding: 5px 14px; font-size: 13px; color: var(--muted); }
+  #burl b { color: #c6cbd8; font-weight: 500; }
+
+  /* ---------- app UI (mirrors index.html) ---------- */
+  #app { display: flex; flex-direction: column; height: calc(100% - 44px); }
+  header.apph { padding: 14px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 12px; }
+  header.apph h1 { font-size: 16px; }
+  header.apph span { color: var(--muted); font-size: 13px; }
+  #chat { flex: 1; overflow: hidden; padding: 24px 0; display: flex; flex-direction: column; gap: 14px; max-width: 980px; width: 100%; margin: 0 auto; }
+  .msg { padding: 13px 18px; border-radius: 10px; max-width: 92%; font-size: 15.5px; }
+  .user { background: var(--user); align-self: flex-end; }
+  .assistant { background: var(--panel); border: 1px solid var(--border); align-self: flex-start; width: 92%; }
+  .activity { font-size: 13px; color: var(--muted); padding: 2px 18px; align-self: flex-start; opacity: 0; transform: translateY(6px); transition: all .45s ease; }
+  .activity.show { opacity: 1; transform: none; }
+  .activity::before { content: "◦ "; color: var(--accent); }
+  .thinking { color: var(--muted); font-style: italic; }
+  .dots::after { content: ""; animation: dots 1.4s steps(4,end) infinite; }
+  @keyframes dots { 0%{content:""} 25%{content:"."} 50%{content:".."} 75%{content:"..."} }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--border); padding-top: 7px; }
+  form#f { display: flex; gap: 10px; padding: 16px 22px 20px; border-top: 1px solid var(--border); max-width: 980px; width: 100%; margin: 0 auto; }
+  #input { flex: 1; background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 13px 16px; font-size: 15.5px; }
+  #input.focus { outline: 1px solid var(--accent); }
+  #send { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 0 24px; font-size: 15px; }
+  .assistant table { border-collapse: collapse; margin: 10px 0; font-size: 14px; }
+  .assistant th, .assistant td { border: 1px solid var(--border); padding: 6px 12px; text-align: left; }
+  .assistant th { background: var(--panel2); }
+  .assistant p { margin: 7px 0; }
+  .assistant .src { color: var(--muted); font-size: 12.5px; font-style: italic; }
+  .fadein { animation: fadein .6s ease both; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- approval card ---------- */
+  .approval { background: #2b2313; border: 1px solid #6b5416; border-radius: 10px; padding: 14px 18px; align-self: flex-start; width: 92%; }
+  .approval h4 { margin: 0 0 8px; font-size: 14.5px; color: var(--amber); }
+  .approval pre { background: var(--panel2); border-radius: 6px; padding: 9px 12px; font-size: 13.5px; margin: 8px 0; font-family: Consolas, monospace; }
+  .approval .btns { display: flex; gap: 10px; margin-top: 10px; }
+  .approval button { padding: 8px 22px; font-size: 14px; border-radius: 6px; border: 0; }
+  .approve { background: var(--accent); color: #fff; }
+  .reject { background: var(--panel2); border: 1px solid var(--border) !important; color: var(--text); }
+  .verdict { font-size: 13px; margin-top: 8px; color: var(--ok); }
+
+  /* ---------- cursor ---------- */
+  #cursor { position: absolute; z-index: 60; width: 26px; height: 26px; left: 1300px; top: 900px;
+            transition: left 1s cubic-bezier(.5,.05,.3,1), top 1s cubic-bezier(.5,.05,.3,1); pointer-events: none; filter: drop-shadow(0 2px 5px rgba(0,0,0,.6)); }
+  #cursor .ripple { position: absolute; left: -12px; top: -12px; width: 50px; height: 50px; border-radius: 50%;
+                    border: 2.5px solid #fff; opacity: 0; transform: scale(.3); }
+  #cursor.click .ripple { animation: rip .5s ease-out; }
+  @keyframes rip { 0% { opacity: .9; transform: scale(.3);} 100% { opacity: 0; transform: scale(1.15);} }
+
+  /* ---------- caption bar ---------- */
+  #caption { position: fixed; z-index: 55; left: 50%; bottom: 54px; transform: translateX(-50%) translateY(20px);
+             background: rgba(10,12,18,.88); border: 1px solid #313a4d; backdrop-filter: blur(6px);
+             padding: 13px 30px; border-radius: 999px; font-size: 21px; letter-spacing: .2px; color: #eef1f8;
+             opacity: 0; transition: all .5s ease; white-space: nowrap; }
+  #caption.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #caption b { color: var(--accent); font-weight: 600; }
+  #caption .amber { color: var(--amber); }
+
+  /* ---------- full-screen cards & scenes ---------- */
+  .scene { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+           flex-direction: column; gap: 18px; background: radial-gradient(1100px 650px at 50% 40%, #131a2f 0%, #07080c 72%);
+           opacity: 0; pointer-events: none; transition: opacity .8s ease; }
+  .scene.show { opacity: 1; }
+  .logo { font-size: 74px; font-weight: 700; letter-spacing: -1px; }
+  .logo span { color: var(--accent); }
+  .tag { font-size: 30px; color: #c9d2e6; }
+  .sub { font-size: 20px; color: var(--muted); }
+  .url { font-size: 22px; color: var(--accent); margin-top: 10px; }
+
+  /* ---------- flow diagram ---------- */
+  #flow { background: radial-gradient(1100px 650px at 50% 42%, #10162a 0%, #07080c 75%); }
+  #flow h2 { font-size: 40px; margin-bottom: 4px; }
+  #flow .fsub { font-size: 19px; color: var(--muted); margin-bottom: 8px; }
+  .node { opacity: 0; transition: opacity .6s ease; }
+  .node.show { opacity: 1; }
+  .edge { stroke-dasharray: 7 7; opacity: 0; transition: opacity .6s ease; }
+  .edge.show { opacity: 1; animation: flowdash 1.1s linear infinite; }
+  @keyframes flowdash { to { stroke-dashoffset: -14; } }
+  .chip { opacity: 0; transition: all .5s ease; transform: translateY(8px); }
+  .chip.show { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<div id="camera">
+  <div id="desktop">
+    <div id="bwin">
+      <div id="bbar">
+        <div class="dot" style="background:#ff5f57"></div>
+        <div class="dot" style="background:#febc2e"></div>
+        <div class="dot" style="background:#28c840"></div>
+        <div id="burl">⌂ &nbsp;<b>localhost:3141</b> — agnt_teams</div>
+      </div>
+      <div id="app">
+        <header class="apph">
+          <h1>agnt_teams</h1>
+          <span>Chief of Staff · Sales / Accounting / Marketing / Ecommerce · Southcorner Trading Co.</span>
+        </header>
+        <div id="chat"></div>
+        <form id="f"><input id="input" readonly placeholder="Ask your management team anything…" /><button id="send" type="button">Ask</button></form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="cursor"><div class="ripple"></div>
+  <svg width="26" height="26" viewBox="0 0 24 24"><path d="M5 2 L5 19 L9.5 15 L12.5 21.5 L15.5 20 L12.5 13.8 L19 13.5 Z" fill="#fff" stroke="#222" stroke-width="1.2"/></svg>
+</div>
+
+<div id="caption"></div>
+
+<!-- title card -->
+<div class="scene show" id="title">
+  <div class="logo">agnt<span>_</span>teams</div>
+  <div class="tag">Your AI management team</div>
+  <div class="sub">Sales · Accounting · Marketing · Ecommerce — one chat for the whole company</div>
+</div>
+
+<!-- flow diagram scene -->
+<div class="scene" id="flow">
+  <h2>How your data stays <span style="color:var(--ok)">safe</span></h2>
+  <div class="fsub">Agents are scoped analysts — credentials, approvals and audit sit outside them</div>
+  <svg width="1740" height="800" viewBox="0 0 1740 800" style="overflow:visible">
+    <defs>
+      <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+        <path d="M0,0 L8,4.5 L0,9" fill="none" stroke="#5a6480" stroke-width="1.4"/>
+      </marker>
+    </defs>
+
+    <!-- edges (drawn first, under nodes) -->
+    <line id="e-you" class="edge" x1="235" y1="400" x2="385" y2="400" stroke="#4f8cff" stroke-width="3"/>
+    <line id="e-a1" class="edge" x1="620" y1="360" x2="790" y2="180" stroke="#4f8cff" stroke-width="2.5"/>
+    <line id="e-a2" class="edge" x1="620" y1="385" x2="790" y2="330" stroke="#4f8cff" stroke-width="2.5"/>
+    <line id="e-a3" class="edge" x1="620" y1="415" x2="790" y2="480" stroke="#4f8cff" stroke-width="2.5"/>
+    <line id="e-a4" class="edge" x1="620" y1="440" x2="790" y2="630" stroke="#4f8cff" stroke-width="2.5"/>
+    <line id="e-r1" class="edge" x1="1060" y1="180" x2="1240" y2="180" stroke="#3ecf8e" stroke-width="2.5"/>
+    <line id="e-r2" class="edge" x1="1060" y1="330" x2="1240" y2="330" stroke="#3ecf8e" stroke-width="2.5"/>
+    <line id="e-r3" class="edge" x1="1060" y1="480" x2="1240" y2="480" stroke="#3ecf8e" stroke-width="2.5"/>
+    <line id="e-w1" class="edge" x1="1060" y1="630" x2="1150" y2="630" stroke="#f0c552" stroke-width="3"/>
+    <line id="e-w2" class="edge" x1="1330" y1="630" x2="1240" y2="630" stroke="#f0c552" stroke-width="3" transform="translate(90,0)"/>
+    <line id="e-aud" class="edge" x1="870" y1="712" x2="870" y2="752" stroke="#8b93a7" stroke-width="2"/>
+
+    <!-- YOU -->
+    <g class="node" id="n-you">
+      <rect x="60" y="360" width="175" height="80" rx="12" fill="#1a2440" stroke="#4f8cff" stroke-width="1.5"/>
+      <text x="147" y="395" fill="#e8eaf0" font-size="21" text-anchor="middle" font-weight="600">You (CEO)</text>
+      <text x="147" y="422" fill="#8b93a7" font-size="14" text-anchor="middle">ask · approve</text>
+    </g>
+    <!-- Chief of staff -->
+    <g class="node" id="n-cos">
+      <rect x="385" y="352" width="235" height="96" rx="12" fill="#171a21" stroke="#4f8cff" stroke-width="1.5"/>
+      <text x="502" y="392" fill="#e8eaf0" font-size="21" text-anchor="middle" font-weight="600">Chief of Staff</text>
+      <text x="502" y="420" fill="#8b93a7" font-size="14" text-anchor="middle">routes · fuses · cites</text>
+    </g>
+    <!-- agents -->
+    <g class="node" id="n-sales">
+      <rect x="790" y="140" width="270" height="80" rx="12" fill="#171a21" stroke="#39415a" stroke-width="1.2"/>
+      <text x="925" y="174" fill="#e8eaf0" font-size="19" text-anchor="middle" font-weight="600">Sales Agent</text>
+      <text x="925" y="200" fill="#3ecf8e" font-size="13.5" text-anchor="middle">read-only tools</text>
+    </g>
+    <g class="node" id="n-acct">
+      <rect x="790" y="290" width="270" height="80" rx="12" fill="#171a21" stroke="#39415a" stroke-width="1.2"/>
+      <text x="925" y="324" fill="#e8eaf0" font-size="19" text-anchor="middle" font-weight="600">Accounting Agent</text>
+      <text x="925" y="350" fill="#3ecf8e" font-size="13.5" text-anchor="middle">read-only tools</text>
+    </g>
+    <g class="node" id="n-mkt">
+      <rect x="790" y="440" width="270" height="80" rx="12" fill="#171a21" stroke="#39415a" stroke-width="1.2"/>
+      <text x="925" y="474" fill="#e8eaf0" font-size="19" text-anchor="middle" font-weight="600">Marketing Agent</text>
+      <text x="925" y="500" fill="#3ecf8e" font-size="13.5" text-anchor="middle">read-only tools</text>
+    </g>
+    <g class="node" id="n-ecom">
+      <rect x="790" y="590" width="270" height="80" rx="12" fill="#171a21" stroke="#6b5416" stroke-width="1.4"/>
+      <text x="925" y="624" fill="#e8eaf0" font-size="19" text-anchor="middle" font-weight="600">Ecommerce Agent</text>
+      <text x="925" y="650" fill="#f0c552" font-size="13.5" text-anchor="middle">writes require approval</text>
+    </g>
+    <!-- approval gate -->
+    <g class="node" id="n-gate">
+      <rect x="1150" y="588" width="180" height="84" rx="12" fill="#2b2313" stroke="#f0c552" stroke-width="1.8"/>
+      <text x="1240" y="622" fill="#f0c552" font-size="18" text-anchor="middle" font-weight="700">🛡 Approval Gate</text>
+      <text x="1240" y="648" fill="#cdb46a" font-size="13" text-anchor="middle">human sign-off</text>
+    </g>
+    <!-- connectors -->
+    <g class="node" id="n-c1">
+      <rect x="1240" y="140" width="300" height="80" rx="12" fill="#12161f" stroke="#2c3446" stroke-width="1.2"/>
+      <text x="1390" y="172" fill="#c9d2e6" font-size="18" text-anchor="middle" font-weight="600">🔒 Zoho Inventory connector</text>
+      <text x="1390" y="199" fill="#8b93a7" font-size="13.5" text-anchor="middle">orders · stock · velocity</text>
+    </g>
+    <g class="node" id="n-c2">
+      <rect x="1240" y="290" width="300" height="80" rx="12" fill="#12161f" stroke="#2c3446" stroke-width="1.2"/>
+      <text x="1390" y="322" fill="#c9d2e6" font-size="18" text-anchor="middle" font-weight="600">🔒 Zoho Books connector</text>
+      <text x="1390" y="349" fill="#8b93a7" font-size="13.5" text-anchor="middle">P&amp;L · cash · receivables</text>
+    </g>
+    <g class="node" id="n-c3">
+      <rect x="1240" y="440" width="300" height="80" rx="12" fill="#12161f" stroke="#2c3446" stroke-width="1.2"/>
+      <text x="1390" y="472" fill="#c9d2e6" font-size="18" text-anchor="middle" font-weight="600">🔒 Meta / Google Ads connector</text>
+      <text x="1390" y="499" fill="#8b93a7" font-size="13.5" text-anchor="middle">campaigns · spend · ROAS</text>
+    </g>
+    <g class="node" id="n-c4">
+      <rect x="1420" y="590" width="240" height="80" rx="12" fill="#12161f" stroke="#2c3446" stroke-width="1.2"/>
+      <text x="1540" y="622" fill="#c9d2e6" font-size="18" text-anchor="middle" font-weight="600">🔒 Storefront</text>
+      <text x="1540" y="649" fill="#8b93a7" font-size="13.5" text-anchor="middle">shipments · tracking</text>
+    </g>
+    <!-- audit -->
+    <g class="node" id="n-audit">
+      <rect x="560" y="752" width="620" height="48" rx="10" fill="#10131a" stroke="#39415a" stroke-width="1.2"/>
+      <text x="870" y="783" fill="#8b93a7" font-size="16" text-anchor="middle">🧾 Append-only audit log — every tool call, delegation &amp; approval decision</text>
+    </g>
+
+    <!-- security chips -->
+    <g class="chip" id="chip1">
+      <rect x="1240" y="60" width="420" height="46" rx="23" fill="#0e2a1e" stroke="#3ecf8e" stroke-width="1.3"/>
+      <text x="1450" y="90" fill="#8fe6c0" font-size="16.5" text-anchor="middle">Credentials live in connectors — never in agents</text>
+    </g>
+    <g class="chip" id="chip2">
+      <rect x="620" y="60" width="430" height="46" rx="23" fill="#0e2230" stroke="#4f8cff" stroke-width="1.3"/>
+      <text x="835" y="90" fill="#9cc0ff" font-size="16.5" text-anchor="middle">Each agent sees only its own department's data</text>
+    </g>
+    <g class="chip" id="chip3">
+      <rect x="1130" y="700" width="430" height="46" rx="23" fill="#2b2313" stroke="#f0c552" stroke-width="1.3"/>
+      <text x="1345" y="730" fill="#f0c552" font-size="16.5" text-anchor="middle">No write executes without your explicit approval</text>
+    </g>
+  </svg>
+</div>
+
+<!-- end card -->
+<div class="scene" id="end">
+  <div class="logo">agnt<span>_</span>teams</div>
+  <div class="tag">Full visibility. Gated automation. One chat.</div>
+  <div class="url">github.com/southcorner/agnt_teams</div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const chat = $('#chat');
+const cam = $('#camera');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* center stage point (px,py) at screen center with zoom s */
+function camera(px, py, s, ms = 1400) {
+  cam.style.transitionDuration = ms + 'ms';
+  cam.style.transform = `translate(${960 - s * px}px, ${540 - s * py}px) scale(${s})`;
+}
+function camReset(ms = 1400) { camera(960, 540, 1, ms); }
+
+function caption(text, cls = '') {
+  const c = $('#caption');
+  if (!text) { c.classList.remove('show'); return; }
+  c.innerHTML = text; c.className = cls; c.classList.add('show');
+}
+
+async function typeText(text) {
+  const input = $('#input');
+  input.classList.add('focus');
+  for (let i = 1; i <= text.length; i++) { input.value = text.slice(0, i); await sleep(34); }
+  await sleep(350);
+}
+function pressAsk() { $('#input').value = ''; $('#input').classList.remove('focus'); }
+
+function addUser(text) {
+  const d = document.createElement('div');
+  d.className = 'msg user fadein'; d.textContent = text; chat.appendChild(d); return d;
+}
+async function addActivities(labels, gap = 1400, beforeEl = null) {
+  for (const label of labels) {
+    const d = document.createElement('div');
+    d.className = 'activity'; d.textContent = label;
+    if (beforeEl) chat.insertBefore(d, beforeEl); else chat.appendChild(d);
+    await sleep(60); d.classList.add('show'); await sleep(gap);
+  }
+}
+function addThinking() {
+  const d = document.createElement('div');
+  d.className = 'msg assistant fadein';
+  d.innerHTML = '<span class="thinking">Consulting the team<span class="dots"></span></span>';
+  chat.appendChild(d); return d;
+}
+async function cursorTo(x, y, ms = 1000) {
+  const c = $('#cursor');
+  c.style.transitionDuration = ms + 'ms, ' + ms + 'ms';
+  c.style.left = x + 'px'; c.style.top = y + 'px';
+  await sleep(ms + 120);
+}
+async function cursorClick() {
+  const c = $('#cursor');
+  c.classList.add('click'); await sleep(520); c.classList.remove('click');
+}
+function clearChat() { chat.innerHTML = ''; }
+function pt(el) { // stage coordinates of element center
+  const r = el.getBoundingClientRect();
+  const m = new DOMMatrix(getComputedStyle(cam).transform).inverse();
+  const p = m.transformPoint(new DOMPoint(r.left + r.width / 2, r.top + r.height / 2));
+  return { x: p.x, y: p.y };
+}
+
+/* ============ content (verbatim from real recorded sessions) ============ */
+const ANSWER_PNL = `
+<p><b>Yes — June was profitable.</b> Southcorner cleared <b>₹3.24 lakh net profit on ₹21.35 lakh revenue</b> (15.2% net margin).</p>
+<table>
+<tr><th>P&amp;L — June 2026</th><th>Amount</th></tr>
+<tr><td>Revenue</td><td>₹21.35 lakh</td></tr>
+<tr><td>COGS</td><td>₹10.26 lakh</td></tr>
+<tr><td>Gross profit <span style="color:var(--ok)">(52%)</span></td><td>₹11.10 lakh</td></tr>
+<tr><td>Operating expenses</td><td>₹7.86 lakh</td></tr>
+<tr><td><b>Net profit (15.2%)</b></td><td><b>₹3.24 lakh</b></td></tr>
+</table>
+<p>Biggest opex lines: salaries ₹4.28 lakh, marketing ₹1.71 lakh — still a solid double-digit bottom line.</p>
+<p class="src">Source: Zoho Books (Accounting agent), synced 2026-07-08 · <span class="meta" style="border:0;padding:0">1 delegation · every figure from ledger tools</span></p>`;
+
+const ANSWER_SHIP = `
+<p>Done — <b>INV-2037 shipped.</b></p>
+<table>
+<tr><th>Order</th><td>INV-2037 · RideOn Chennai (online-store) · SLA breach, 4 days old</td></tr>
+<tr><th>Items</th><td>HLM-100 ×1 — ₹2,799</td></tr>
+<tr><th>Carrier</th><td>Delhivery</td></tr>
+<tr><th>Tracking</th><td><b>DE1387148702</b></td></tr>
+</table>
+<p>Approval went through and the shipment is booked; an <b>order.fulfilled</b> event notified Sales &amp; Accounting automatically.</p>
+<p class="src">Source: storefront, synced 2026-07-08</p>`;
+
+/* ============ timeline ============ */
+async function main() {
+  await sleep(600);
+
+  /* ---- title ---- */
+  await sleep(3400);
+  $('#title').classList.remove('show');
+  await sleep(900);
+
+  /* ---- scene 1: P&L question ---- */
+  caption('Ask anything — the <b>Chief of Staff</b> routes it to the right specialist agents');
+  camera(960, 900, 1.35, 1600);
+  await typeText('Was last month profitable? Walk me through it.');
+  pressAsk();
+  const u1 = addUser('Was last month profitable? Walk me through it.');
+  await sleep(500);
+  camera(700, 420, 1.5, 1500);
+  const th1 = addThinking();
+  await sleep(1100);
+  await addActivities([
+    'Delegating to Accounting Agent — last month P&L profitability',
+    'Querying zoho-books → get_pnl',
+    'Accounting Agent reported back',
+  ], 1500, th1);
+  caption('Specialist agents pull <b>live numbers</b> from your systems — nothing is guessed');
+  th1.innerHTML = ANSWER_PNL;
+  await sleep(700);
+  camera(660, 470, 1.45, 1600);
+  await sleep(4200);
+  caption('Every figure is <b>cited to its source system</b>');
+  camera(620, 640, 1.7, 1600);
+  await sleep(3200);
+  caption('');
+  camReset(1300);
+  await sleep(1500);
+
+  /* ---- scene 2: gated fulfilment ---- */
+  clearChat();
+  caption('Agents can <span class="amber">act</span>, too — but actions stop at the <b>approval gate</b>');
+  camera(960, 900, 1.35, 1500);
+  await typeText("What's in the fulfilment queue? Ship the most overdue order.");
+  pressAsk();
+  addUser("What's in the fulfilment queue? Ship the most overdue order.");
+  await sleep(400);
+  camera(700, 420, 1.5, 1400);
+  const th2 = addThinking();
+  await sleep(1000);
+  await addActivities([
+    'Delegating to Ecommerce Agent — ship most overdue order',
+    'Querying storefront → get_fulfilment_queue',
+    'Querying storefront → create_shipment',
+  ], 1400, th2);
+  th2.remove();
+
+  const card = document.createElement('div');
+  card.className = 'approval fadein';
+  card.innerHTML = `<h4>⚠ Approval required — create_shipment</h4>
+<pre>{
+  "order_id": "INV-2037",
+  "carrier": "Delhivery"
+}</pre>
+<div class="btns"><button class="approve">Approve</button><button class="reject">Reject</button></div>
+<div class="verdict"></div>`;
+  chat.appendChild(card);
+  await sleep(400);
+  const cardPt = pt(card);
+  camera(cardPt.x, cardPt.y, 1.9, 1500);
+  caption('<span class="amber">Nothing executes without your sign-off</span> — you see the exact action first');
+  await sleep(2600);
+
+  const approveBtn = card.querySelector('.approve');
+  const b = pt(approveBtn);
+  await cursorTo(b.x, b.y, 1100);
+  await cursorClick();
+  approveBtn.disabled = true; card.querySelector('.reject').disabled = true;
+  card.querySelector('.verdict').textContent = '✓ Approved — executing';
+  await sleep(1400);
+  await cursorTo(2050, 1140, 900); /* park cursor off-screen */
+
+  const ans2 = document.createElement('div');
+  ans2.className = 'msg assistant fadein';
+  ans2.innerHTML = ANSWER_SHIP;
+  chat.appendChild(ans2);
+  caption('Approved actions run instantly — <b>Sales & Accounting are notified</b> on the event bus');
+  await sleep(500);
+  const a2 = pt(ans2);
+  camera(a2.x, a2.y - 20, 1.5, 1600);
+  await sleep(4300);
+  caption('');
+  camReset(1300);
+  await sleep(1600);
+
+  /* ---- scene 3: secure flow diagram ---- */
+  $('#flow').classList.add('show');
+  await sleep(900);
+  const show = (id) => $(id).classList.add('show');
+  show('#n-you'); await sleep(350);
+  show('#e-you'); show('#n-cos'); await sleep(500);
+  ['#e-a1','#e-a2','#e-a3','#e-a4'].forEach(show); await sleep(300);
+  ['#n-sales','#n-acct','#n-mkt','#n-ecom'].forEach(show); await sleep(700);
+  ['#e-r1','#e-r2','#e-r3'].forEach(show);
+  ['#n-c1','#n-c2','#n-c3'].forEach(show); await sleep(900);
+
+  caption('Each agent sees <b>only its own department&#39;s data</b> — scoped, read-only tools');
+  show('#chip2'); await sleep(3400);
+
+  caption('API credentials live <b>inside the connectors</b> — agents never see a key');
+  show('#chip1'); await sleep(3400);
+
+  show('#e-w1'); show('#n-gate'); await sleep(500);
+  show('#e-w2'); show('#n-c4');
+  caption('Write actions pass the <span class="amber">🛡 approval gate</span> — a human signs off, always');
+  show('#chip3'); await sleep(3600);
+
+  show('#e-aud'); show('#n-audit');
+  caption('And <b>everything</b> — every call, delegation and decision — lands in the audit log');
+  await sleep(3400);
+  caption('');
+  await sleep(600);
+
+  /* ---- end ---- */
+  $('#flow').classList.remove('show');
+  await sleep(700);
+  $('#end').classList.add('show');
+  await sleep(4200);
+
+  window.__demoDone = true;
+}
+main();
+</script>
+</body>
+</html>
