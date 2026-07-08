@@ -1,0 +1,72 @@
+# 08 — Roadmap
+
+Six phases, each shippable and useful on its own. Built for one pilot company first ([01 — Vision](01-vision-and-overview.md)); productization is the last phase, and every earlier phase is built with that seam in mind (capability interfaces, config-driven agents, deployment manifests).
+
+## Phase 1 — Feature definition ✅ (this repo, current state)
+
+- This documentation set: vision, roster, collaboration model, architecture, interface, integrations, security, roadmap.
+- **Exit criteria:** stakeholder sign-off on the agent roster and v1 scope; pilot company's actual platform stack confirmed (which determines Phase 2 connector picks).
+
+## Phase 2 — Connector layer + first two agents (pilot MVP)
+
+**Goal:** the CEO asks real questions about real data and gets sourced answers.
+
+- Repo scaffolding: Claude Agent SDK orchestrator service, agent-config format, Postgres snapshot store, audit log.
+- **2–3 connectors matching the pilot's stack** (likely Shopify + the pilot's accounting system, given the ecommerce context) with the shared capability contract test suite.
+- **Sales Agent + Accounting Agent** (read-only) — the two highest-visibility analysts, and together they unlock the flagship expense-vs-sales P&L collaboration.
+- Minimal chat interface (could be CLI/simple web) with citations; no dashboard yet.
+- **Exit criteria:** daily use by the CEO for sales and finance questions; answer accuracy validated against manual reports for one full month-end.
+
+## Phase 3 — Swarm mechanics + next agents
+
+**Goal:** agents collaborate; automation begins (gated).
+
+- Event bus (Postgres outbox), inter-agent query surfaces, Chief-of-Staff orchestrator with question decomposition/fusion.
+- **Ecommerce Agent** (first write-capable agent: fulfilment + tracking sync, approval-gated) and **Marketing Agent** (Meta/Google connectors, sales-verified attribution).
+- Approval queue (basic version) and the write-action hook gate — built *before* the first write agent ships.
+- The four flagship collaborations live: Marketing↔Sales, Accounting↔Sales, Ecommerce→Sales+Accounting, plus event-driven Scenario C.
+- **Exit criteria:** one month of gated automated fulfilment updates with zero unauthorized writes; at least one cross-agent insight adopted as a business decision.
+
+## Phase 4 — Dashboard + remaining roster
+
+**Goal:** the full product surface and the full team.
+
+- Web dashboard: executive home, agent pages, alert feed, full approval queue, admin area ([05 — Interface](05-interface.md)).
+- **Inventory & Procurement, CRM, HR agents** (HR includes the first outbound-email automations, template-gated).
+- Role-based access for department heads.
+- **Exit criteria:** the dashboard replaces the pilot company's manual weekly reporting ritual; department heads active as users.
+
+## Phase 5 — Proactive layer + long-tail agents
+
+**Goal:** the swarm works while nobody's asking.
+
+- Scheduler fully live: daily executive briefing, weekly deep brief, all anomaly scans from the roster's alert catalogs.
+- **Customer Support + Finance-Ops/Compliance agents.**
+- Alert triage/bundling in the Chief-of-Staff; standing always-allow rules with policy log; digest channels (email/WhatsApp).
+- Evaluation harness: golden Q&A regression suite per agent, injection-resistance tests ([07 — Security](07-security-and-guardrails.md)).
+- **Exit criteria:** briefing accuracy trusted enough that it opens the CEO's day; ≥3 cross-agent insights/month driving decisions (the [vision success criteria](01-vision-and-overview.md)).
+
+## Phase 6 — Productization
+
+**Goal:** from one company to many.
+
+- Multi-tenant deployment manifests (per-company capability→connector bindings); tenant isolation of snapshot stores, credentials, audit logs.
+- Onboarding flow: connect-your-stack wizard, capability auto-detection, agent enablement per subscription tier.
+- Remaining connector build-out (whichever of Odoo/Zoho/Tally/QuickBooks the pilot didn't need).
+- Pricing/tier definition (per-agent or bundles), white-label option for agencies.
+- **Exit criteria:** second and third companies onboarded without code changes — configuration only.
+
+## Sequencing rationale
+
+- **Analysts before automators:** read-only agents build trust and validate data plumbing before anything writes.
+- **Approval gate before first write:** the governance layer (Phase 3) ships in the same phase as, and ahead of, the first write-capable agent.
+- **Connectors follow the pilot, not the matrix:** the [integrations doc](06-integrations.md) specs seven platforms; only the pilot's stack gets built early. The capability contracts keep the rest cheap to add when a real company needs them.
+- **Dashboard after the data is trusted:** a beautiful dashboard over unvalidated numbers destroys credibility; chat-first MVP lets accuracy be proven cheaply.
+
+## Open questions to resolve before Phase 2
+
+1. **Pilot company stack confirmation:** which ERP/accounting/storefront/ads/shipping systems does the pilot actually run? (Determines the first connectors.)
+2. **Pilot domain priority:** confirm Sales + Accounting as the first two agents, or swap based on the pilot's most acute pain.
+3. **Hosting:** company VM vs. managed cloud for the pilot deployment (Tally, if present, forces an on-prem bridge component either way).
+4. **Model budget:** per-agent model tiering and expected monthly token spend envelope.
+5. **Data residency/compliance constraints** the pilot company carries (affects hosting and PII handling defaults).
