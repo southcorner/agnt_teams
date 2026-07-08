@@ -1,18 +1,25 @@
 /**
- * Phase 2 web chat server (docs/05-interface.md, minimal MVP form).
+ * Phase 3 web chat server (docs/05-interface.md, minimal MVP form).
  *
  * POST /api/chat  { message, sessionId? }  → Server-Sent Events stream:
- *   {type:"session", sessionId}                    once, when the session is known
- *   {type:"activity", kind, label}                 tool calls / agent delegations
- *   {type:"answer_chunk", text, agent}             assistant text as it completes
+ *   {type:"session", sessionId}
+ *   {type:"activity", kind, label}                 tool calls / delegations
+ *   {type:"approval_request", id, tool, input}     write action awaiting the human
+ *   {type:"approval_resolved", id, decision}
+ *   {type:"answer_chunk", text}
  *   {type:"done", result, sessionId, costUsd, durationMs}
  *   {type:"error", message}
+ *
+ * POST /api/approvals/:id  { decision: "approve"|"reject", reason? }
+ * GET  /api/approvals      → pending approval cards
  */
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askSwarm } from './orchestrator.js';
 import { auditWrite } from './audit.js';
+import { makeApprovalGate, resolveApproval, listPendingApprovals } from './approvals.js';
+import { readEvents } from './events.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -22,6 +29,8 @@ app.use(express.static(path.resolve(__dirname, '../web')));
 const AGENT_LABELS: Record<string, string> = {
   sales: 'Sales Agent',
   accounting: 'Accounting Agent',
+  marketing: 'Marketing Agent',
+  ecommerce: 'Ecommerce Agent',
 };
 
 function toolLabel(name: string, input: unknown): string {
@@ -34,6 +43,9 @@ function toolLabel(name: string, input: unknown): string {
   if (m) return `Querying ${m[1]} → ${m[2]}`;
   return `Using ${name}`;
 }
+
+/** Map of approval id → the SSE `send` function of the chat stream that raised it. */
+const approvalStreams = new Map<string, (data: unknown) => void>();
 
 app.post('/api/chat', async (req, res) => {
   const { message, sessionId } = req.body as { message?: string; sessionId?: string };
@@ -50,7 +62,14 @@ app.post('/api/chat', async (req, res) => {
 
   auditWrite({ event: 'UserQuestion', message, resumed_session: sessionId ?? null });
 
-  const q = askSwarm(message, { resumeSessionId: sessionId });
+  const raisedApprovals: string[] = [];
+  const gate = makeApprovalGate((card) => {
+    approvalStreams.set(card.id, send);
+    raisedApprovals.push(card.id);
+    send({ type: 'approval_request', id: card.id, tool: card.tool, input: card.input });
+  });
+
+  const q = askSwarm(message, { resumeSessionId: sessionId, canUseTool: gate });
   req.on('close', () => {
     q.interrupt().catch(() => {});
   });
@@ -60,14 +79,13 @@ app.post('/api/chat', async (req, res) => {
       if (msg.type === 'system' && msg.subtype === 'init') {
         send({ type: 'session', sessionId: msg.session_id });
       } else if (msg.type === 'assistant') {
-        const agent = (msg as { subagent_type?: string }).subagent_type;
         for (const block of msg.message.content) {
           if (block.type === 'tool_use') {
             send({ type: 'activity', kind: 'tool', label: toolLabel(block.name, block.input) });
           } else if (block.type === 'text' && block.text.trim()) {
-            // Subagent text stays in the activity feed; orchestrator text is the answer.
             if (msg.parent_tool_use_id) {
-              send({ type: 'activity', kind: 'agent_note', label: `${AGENT_LABELS[agent ?? ''] ?? 'Specialist'} reported back`, });
+              const agent = (msg as { subagent_type?: string }).subagent_type;
+              send({ type: 'activity', kind: 'agent_note', label: `${AGENT_LABELS[agent ?? ''] ?? 'Specialist'} reported back` });
             } else {
               send({ type: 'answer_chunk', text: block.text });
             }
@@ -88,12 +106,37 @@ app.post('/api/chat', async (req, res) => {
   } catch (err) {
     send({ type: 'error', message: err instanceof Error ? err.message : String(err) });
   } finally {
+    for (const id of raisedApprovals) approvalStreams.delete(id);
     res.end();
   }
 });
 
+app.post('/api/approvals/:id', (req, res) => {
+  const { decision, reason } = req.body as { decision?: string; reason?: string };
+  if (decision !== 'approve' && decision !== 'reject') {
+    res.status(400).json({ error: 'decision must be "approve" or "reject"' });
+    return;
+  }
+  const id = req.params.id;
+  const ok = resolveApproval(id, decision, reason);
+  if (ok) {
+    const send = approvalStreams.get(id);
+    send?.({ type: 'approval_resolved', id, decision });
+    approvalStreams.delete(id);
+  }
+  res.status(ok ? 200 : 404).json(ok ? { ok: true, decision } : { error: 'unknown or already-resolved approval id' });
+});
+
+app.get('/api/approvals', (_req, res) => {
+  res.json({ pending: listPendingApprovals() });
+});
+
+app.get('/api/events', (req, res) => {
+  res.json({ events: readEvents({ limit: Number(req.query.limit ?? 30) }) });
+});
+
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, phase: 2, agents: ['chief-of-staff', 'sales', 'accounting'] });
+  res.json({ ok: true, phase: 3, agents: ['chief-of-staff', 'sales', 'accounting', 'marketing', 'ecommerce'] });
 });
 
 const PORT = Number(process.env.PORT ?? 3141);

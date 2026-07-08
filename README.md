@@ -8,7 +8,7 @@ Agents don't work in silos. The Marketing agent reads Sales data to suggest camp
 
 ## Status
 
-**Stage 2 — Pilot MVP (in progress).** The Chief-of-Staff orchestrator with **Sales** and **Accounting** agents is live over a **mock Zoho connector** (deterministic fixture data for a fictional pilot, Southcorner Trading Co.), with a web chat interface and an append-only audit log. Swap the mock connector for the real Zoho one and the agents work unchanged. See the [roadmap](docs/08-roadmap.md).
+**Stage 3 — Swarm mechanics (in progress).** Four agents are live behind the Chief-of-Staff orchestrator — **Sales**, **Accounting**, **Marketing** (sales-verified ad attribution), and **Ecommerce** (the first *write-capable* agent: shipments and tracking) — all over **mock connectors** (deterministic fixture data for a fictional pilot, Southcorner Trading Co.). Write actions are held at a **human approval gate**: the agent proposes, you see an approval card in chat, and nothing executes without your explicit approve. An event bus notifies Sales + Accounting of every fulfilment. Swap the mocks for real connectors and the agents work unchanged. See the [roadmap](docs/08-roadmap.md).
 
 ### Run it
 
@@ -20,18 +20,23 @@ npm run dev          # web chat at http://localhost:3141
 npm run ask -- "Was last month profitable? Why?"   # one-off CLI question
 ```
 
-Try: *"How did we do this month vs last month?"*, *"Which products are at stockout risk?"*, *"Who owes us money?"*, *"What's our cash runway?"* — cross-domain questions get delegated to both agents in parallel and fused into one answer, with every number cited to its source system.
+Try: *"Was last month profitable? Why?"*, *"Is our ad spend actually paying off? Verify against real sales."*, *"What's in the fulfilment queue? Ship anything breaching SLA."* (you'll get approval cards to sign off each shipment), *"What has the swarm done today?"* — cross-domain questions get delegated to the relevant agents in parallel and fused into one answer, with every number cited to its source system.
 
 ### Code layout
 
 | Path | What it is |
 |---|---|
-| `src/orchestrator.ts` | Chief-of-Staff: routing, delegation, answer fusion |
-| `src/agents/` | Sales + Accounting agent definitions (prompt + scoped tools) |
-| `src/connectors/zoho-mock/` | Mock Zoho Books + Inventory MCP servers over fixture data — the `accounting-ledger` and `order-source` capability contracts |
+| `src/orchestrator.ts` | Chief-of-Staff: routing, parallel delegation, answer fusion |
+| `src/agents/` | Sales, Accounting, Marketing, Ecommerce agent definitions (prompt + scoped tools) |
+| `src/approvals.ts` | Write-action approval gate (SDK `canUseTool` → human decision, timeout = deny) |
+| `src/events.ts` + `src/connectors/bus.ts` | Event bus (JSONL) + `get_recent_events` tool |
+| `src/connectors/zoho-mock/` | Mock Zoho Books + Inventory — `accounting-ledger` / `order-source` capabilities |
+| `src/connectors/ads-mock/` | Mock Meta + Google Ads — `ads-platform` capability (claimed vs verified revenue) |
+| `src/connectors/storefront-mock/` | Mock storefront fulfilment — read queue + gated write tools (`create_shipment`, `mark_delivered`) |
 | `src/audit.ts` | Append-only JSONL audit log via SDK hooks (`audit/`) |
-| `src/server.ts` + `web/` | Express + SSE chat server and single-page chat UI |
-| `src/cli.ts` | Terminal one-shot: `npm run ask -- "…"` |
+| `src/server.ts` + `web/` | Express + SSE chat server, approval endpoints, single-page chat UI |
+| `src/cli.ts` | Terminal one-shot with y/N approval prompts: `npm run ask -- "…"` |
+| `scripts/` | Offline gate tests (`test-gate.ts`) and a chat driver for e2e testing |
 
 ## Documentation
 

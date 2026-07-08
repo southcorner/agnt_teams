@@ -3,3 +3,5 @@ dist/
 .env
 audit/*.jsonl
 *.log
+data/state.json
+data/events.jsonl

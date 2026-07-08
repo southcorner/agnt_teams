@@ -32,6 +32,13 @@
   button:disabled { opacity: 0.5; cursor: default; }
   .suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 22px 10px; max-width: 900px; margin: 0 auto; width: 100%; }
   .suggestions button { background: var(--panel2); border: 1px solid var(--border); color: var(--muted); font-size: 12.5px; padding: 6px 12px; border-radius: 999px; }
+  .approval { background: #2b2313; border: 1px solid #6b5416; border-radius: 10px; padding: 12px 16px; align-self: flex-start; width: 92%; }
+  .approval h4 { margin: 0 0 6px; font-size: 13.5px; color: #f0c552; }
+  .approval pre { background: var(--panel2); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; overflow-x: auto; margin: 6px 0; }
+  .approval .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .approval button { padding: 6px 16px; font-size: 13px; border-radius: 6px; }
+  .approval .reject { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+  .approval .verdict { font-size: 12.5px; margin-top: 6px; }
   /* markdown bits */
   .assistant table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
   .assistant th, .assistant td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
@@ -45,15 +52,15 @@
 <body>
 <header>
   <h1>agnt_teams</h1>
-  <span>Chief of Staff · Sales + Accounting agents · Southcorner Trading Co. (mock data)</span>
+  <span>Chief of Staff · Sales / Accounting / Marketing / Ecommerce · Southcorner Trading Co. (mock data)</span>
 </header>
 <div id="chat"></div>
 <div class="suggestions" id="suggestions">
-  <button>How did we do this month vs last month?</button>
   <button>Was last month profitable? Walk me through it.</button>
+  <button>Is our ad spend actually paying off? Verify against real sales.</button>
+  <button>What's in the fulfilment queue? Ship anything breaching SLA.</button>
   <button>Which products should I worry about — stockouts or dead stock?</button>
-  <button>Who owes us money and how overdue is it?</button>
-  <button>What's our cash position and runway?</button>
+  <button>What has the swarm done today?</button>
 </div>
 <form id="form">
   <input id="input" placeholder="Ask your management team anything…" autocomplete="off" />
@@ -149,6 +156,8 @@ async function ask(message) {
         const data = JSON.parse(line.slice(6));
         if (data.type === 'session') sessionId = data.sessionId;
         else if (data.type === 'activity') bubble.before(Object.assign(document.createElement('div'), { className: 'activity', textContent: data.label }));
+        else if (data.type === 'approval_request') bubble.before(makeApprovalCard(data));
+        else if (data.type === 'approval_resolved') markApprovalResolved(data.id, data.decision);
         else if (data.type === 'answer_chunk') { finalText += (finalText ? '\n\n' : '') + data.text; bubble.innerHTML = renderMd(finalText); }
         else if (data.type === 'done') {
           if (data.result && data.result.trim() && !data.isError) finalText = data.result;
@@ -166,6 +175,39 @@ async function ask(message) {
     sendBtn.disabled = false;
     input.focus();
   }
+}
+
+// --- approval cards (write actions held for your decision) ---
+function makeApprovalCard(data) {
+  const card = document.createElement('div');
+  card.className = 'approval';
+  card.dataset.approvalId = data.id;
+  const toolShort = data.tool.replace(/^mcp__[^_]+(?:-[^_]+)*__/, '');
+  card.innerHTML = `<h4>⚠ Approval required — ${esc(toolShort)}</h4>
+    <pre>${esc(JSON.stringify(data.input, null, 2))}</pre>
+    <div class="btns">
+      <button class="approve">Approve</button>
+      <button class="reject">Reject</button>
+    </div>
+    <div class="verdict"></div>`;
+  const decide = async (decision) => {
+    card.querySelectorAll('button').forEach(b => b.disabled = true);
+    await fetch('/api/approvals/' + data.id, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }),
+    });
+  };
+  card.querySelector('.approve').onclick = () => decide('approve');
+  card.querySelector('.reject').onclick = () => decide('reject');
+  return card;
+}
+function markApprovalResolved(id, decision) {
+  const card = document.querySelector(`[data-approval-id="${id}"]`);
+  if (!card) return;
+  card.querySelectorAll('button').forEach(b => b.disabled = true);
+  card.querySelector('.verdict').textContent = decision === 'approve' ? '✓ Approved — executing' : '✗ Rejected';
+  card.querySelector('.verdict').style.color = decision === 'approve' ? 'var(--ok)' : '#e06c75';
 }
 
 form.addEventListener('submit', (e) => { e.preventDefault(); const v = input.value.trim(); if (v) ask(v); });

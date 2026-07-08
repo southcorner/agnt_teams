@@ -25,14 +25,18 @@ Six phases, each shippable and useful on its own. Built for one pilot company fi
 - Snapshot store (defer Postgres until the real connector lands; fixture data doesn't need it).
 - **Exit criteria:** daily use by the CEO for sales and finance questions; answer accuracy validated against manual reports for one full month-end.
 
-## Phase 3 — Swarm mechanics + next agents
+## Phase 3 — Swarm mechanics + next agents 🔨 in progress
 
 **Goal:** agents collaborate; automation begins (gated).
 
-- Event bus (Postgres outbox), inter-agent query surfaces, Chief-of-Staff orchestrator with question decomposition/fusion.
-- **Ecommerce Agent** (first write-capable agent: fulfilment + tracking sync, approval-gated) and **Marketing Agent** (Meta/Google connectors, sales-verified attribution).
-- Approval queue (basic version) and the write-action hook gate — built *before* the first write agent ships.
-- The four flagship collaborations live: Marketing↔Sales, Accounting↔Sales, Ecommerce→Sales+Accounting, plus event-driven Scenario C.
+**Built (July 2026, mock-first like Phase 2):**
+- ✅ **Write-action approval gate** — write tools route through the SDK permission callback into an approval card (chat UI or CLI); only an explicit human "approve" executes them. Rejections feed the reason back to the agent; unattended requests time out to DENY; every decision audit-logged. Shipped *before* the first write agent, as planned.
+- ✅ **Ecommerce Agent** (first write-capable): fulfilment queue with SLA flags, `create_shipment` + `mark_delivered` (approval-gated), persisted shipment state, `order.fulfilled`/`order.delivered` events to Sales + Accounting.
+- ✅ **Marketing Agent** with sales-verified attribution: mock Meta/Google connector with deliberately optimistic platform-claimed revenue; the agent cross-checks claims against actual channel revenue (verified ~24% inflation in testing), flags double-counting and creative fatigue.
+- ✅ **Event bus** (Phase 3 form: JSONL append log + `get_recent_events` tool; Postgres outbox deferred until real connectors land).
+- ✅ Flagship collaborations verified live: Accounting↔Sales (P&L), Marketing↔Sales (attribution), Ecommerce→Sales+Accounting (fulfilment events).
+
+**Remaining in Phase 3:** event *subscriptions* (agents reacting to events, Scenario C's automatic reorder chain) — currently events are published and readable but nothing runs on schedule until Phase 5's scheduler.
 - **Exit criteria:** one month of gated automated fulfilment updates with zero unauthorized writes; at least one cross-agent insight adopted as a business decision.
 
 ## Phase 4 — Dashboard + remaining roster
