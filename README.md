@@ -1,8 +1,8 @@
-# agnt_teams
+# Cabinet.ai
 
-**An AI management team for your company.**
+**An AI management team for your company.** *(product name: **Cabinet** — repo keeps its working slug `agnt_teams`)*
 
-agnt_teams is a swarm of task-specific AI agents — not coding agents — that act as domain specialists across a company's operations: HR, accounting, sales, marketing, CRM, ecommerce, inventory, support, and compliance. Each agent connects to the systems the business already runs on (ERP, storefronts, ad platforms, accounting software), answers questions in plain language, surfaces KPIs proactively, and automates routine work — all reporting up to the CEO or head of the company through a single dashboard and chat interface.
+Cabinet is a swarm of task-specific AI agents — not coding agents — that act as domain specialists across a company's operations: HR, accounting, sales, marketing, CRM, ecommerce, inventory, support, and compliance. Each agent connects to the systems the business already runs on (ERP, storefronts, ad platforms, accounting software), answers questions in plain language, surfaces KPIs proactively, and automates routine work — all reporting up to the CEO or head of the company through a single dashboard and chat interface.
 
 Agents don't work in silos. The Marketing agent reads Sales data to suggest campaigns. The Accounting agent cross-references expenses against revenue to explain P&L movements. The Ecommerce agent fulfils an order and tells Sales and Accounting about it. A Chief-of-Staff agent orchestrates all of them and compiles the executive briefing.
 

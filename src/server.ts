@@ -141,5 +141,5 @@ app.get('/api/health', (_req, res) => {
 
 const PORT = Number(process.env.PORT ?? 3141);
 app.listen(PORT, () => {
-  console.log(`agnt_teams chat running at http://localhost:${PORT}`);
+  console.log(`Cabinet chat running at http://localhost:${PORT}`);
 });

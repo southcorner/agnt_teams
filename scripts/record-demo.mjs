@@ -1,7 +1,7 @@
 /**
  * Records web/demo.html to an MP4 (1920x1080) for the website.
  * Usage: node scripts/record-demo.mjs
- * Output: demo/agnt_teams-demo.mp4 (+ the raw .webm)
+ * Output: demo/cabinet-demo.mp4 (+ the raw .webm)
  */
 import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
@@ -38,11 +38,11 @@ const webmPath = await video.path();
 await browser.close();
 console.log('Raw capture:', webmPath);
 
-const finalWebm = path.join(outDir, 'agnt_teams-demo.webm');
+const finalWebm = path.join(outDir, 'cabinet-demo.webm');
 fs.copyFileSync(webmPath, finalWebm);
 fs.unlinkSync(webmPath);
 
-const mp4Path = path.join(outDir, 'agnt_teams-demo.mp4');
+const mp4Path = path.join(outDir, 'cabinet-demo.mp4');
 console.log('Converting to MP4…');
 execFileSync(ffmpeg, [
   '-y', '-i', finalWebm,

@@ -1,7 +1,7 @@
 {
-  "name": "agnt-teams",
+  "name": "cabinet",
   "version": "0.2.0",
-  "description": "AI management team - agent swarm for company operations",
+  "description": "Cabinet — your AI management team: agent swarm for company operations",
   "main": "index.js",
   "directories": {
     "doc": "docs"
