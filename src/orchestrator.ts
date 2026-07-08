@@ -17,6 +17,7 @@ import { storefrontServer, storefrontReadToolNames } from './connectors/storefro
 import { swarmBusServer, swarmBusToolNames } from './connectors/bus.js';
 import { swarmNotesServer, swarmNotesToolNames, clearNotes } from './connectors/notes.js';
 import { auditHooks } from './audit.js';
+import { syncDelegationGuard, BACKGROUND_COORDINATION_TOOLS } from './guards.js';
 
 const CHIEF_OF_STAFF_PROMPT = `You are the Chief of Staff — the AI management team's orchestrator for Southcorner Trading Co., an Indian SMB selling cycling gear online, through dealers, and on marketplaces. You report directly to the CEO.
 
@@ -84,12 +85,18 @@ export function askSwarm(prompt: string, opts: OrchestratorOptions = {}): Query 
       // Read tools + delegation are auto-allowed. Write tools are deliberately
       // NOT listed: they fall through to canUseTool (the approval gate).
       allowedTools: ['Task', 'Agent', ...READ_TOOLS],
-      disallowedTools: ['Bash', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep'],
+      disallowedTools: [
+        'Bash', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep',
+        ...BACKGROUND_COORDINATION_TOOLS,
+      ],
       permissionMode: 'default',
       ...(opts.canUseTool ? { canUseTool: opts.canUseTool } : {}),
       settingSources: [],
       maxTurns: 50,
-      hooks: auditHooks,
+      hooks: {
+        ...auditHooks,
+        PreToolUse: [syncDelegationGuard, ...(auditHooks.PreToolUse ?? [])],
+      },
       ...(opts.resumeSessionId ? { resume: opts.resumeSessionId } : {}),
     },
   });
