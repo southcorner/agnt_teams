@@ -6,3 +6,5 @@ audit/*.jsonl
 data/state.json
 data/events.jsonl
 demo/
+data/briefings/
+data/policy.json

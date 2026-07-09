@@ -8,7 +8,9 @@ Agents don't work in silos. The Marketing agent reads Sales data to suggest camp
 
 ## Status
 
-**Stage 3 — Swarm mechanics (in progress).** Four agents are live behind the Chief-of-Staff orchestrator — **Sales**, **Accounting**, **Marketing** (sales-verified ad attribution), and **Ecommerce** (the first *write-capable* agent: shipments and tracking) — all over **mock connectors** (deterministic fixture data for a fictional pilot, Southcorner Trading Co.). Write actions are held at a **human approval gate**: the agent proposes, you see an approval card in chat, and nothing executes without your explicit approve. An event bus notifies Sales + Accounting of every fulfilment. Swap the mocks for real connectors and the agents work unchanged. See the [roadmap](docs/08-roadmap.md).
+**Stage 5 — Proactive layer (in progress).** Seven agents are live behind the Chief-of-Staff orchestrator — **Sales, Accounting, Marketing** (sales-verified ad attribution), **Ecommerce** (write-capable: shipments/tracking), **Customer Support** (themes, SLA, gated replies), and **Fin-Ops/Compliance** (statutory calendar, contracts, reconciliation) — all over **mock connectors** (deterministic fixture data for a fictional pilot, Southcorner Trading Co.).
+
+The swarm now works proactively: a **scheduler** compiles the daily executive briefing at 06:30 and runs recurring anomaly scans (stock, spend/compliance, fulfilment-and-ticket SLA) that publish **alerts** — triaged and bundled by the Chief of Staff, shown as chips in the chat UI. Write actions stop at the **human approval gate** (approve / reject / always-allow with a policy log); scheduled runs are hard read-only. Parallel fan-outs share findings on an open **working board**. A golden-answer **eval suite** (`npm run eval`) checks the swarm against fixture-computed ground truth. Swap the mocks for real connectors and the agents work unchanged. See the [roadmap](docs/08-roadmap.md).
 
 ### Run it
 

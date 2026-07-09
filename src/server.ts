@@ -18,8 +18,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { askSwarm } from './orchestrator.js';
 import { auditWrite } from './audit.js';
-import { makeApprovalGate, resolveApproval, listPendingApprovals } from './approvals.js';
+import { makeApprovalGate, resolveApproval, listPendingApprovals, listPolicyRules, removePolicyRule } from './approvals.js';
 import { readEvents } from './events.js';
+import { startScheduler, runBriefing, runScan, latestBriefing, JOBS } from './scheduler.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -31,6 +32,8 @@ const AGENT_LABELS: Record<string, string> = {
   accounting: 'Accounting Agent',
   marketing: 'Marketing Agent',
   ecommerce: 'Ecommerce Agent',
+  support: 'Support Agent',
+  finops: 'Fin-Ops Agent',
 };
 
 function toolLabel(name: string, input: unknown): string {
@@ -119,12 +122,12 @@ app.post('/api/chat', async (req, res) => {
 
 app.post('/api/approvals/:id', (req, res) => {
   const { decision, reason } = req.body as { decision?: string; reason?: string };
-  if (decision !== 'approve' && decision !== 'reject') {
-    res.status(400).json({ error: 'decision must be "approve" or "reject"' });
+  if (decision !== 'approve' && decision !== 'reject' && decision !== 'always') {
+    res.status(400).json({ error: 'decision must be "approve", "reject", or "always"' });
     return;
   }
   const id = req.params.id;
-  const ok = resolveApproval(id, decision, reason);
+  const ok = resolveApproval(id, decision as 'approve' | 'reject' | 'always', reason);
   if (ok) {
     const send = approvalStreams.get(id);
     send?.({ type: 'approval_resolved', id, decision });
@@ -141,11 +144,55 @@ app.get('/api/events', (req, res) => {
   res.json({ events: readEvents({ limit: Number(req.query.limit ?? 30) }) });
 });
 
+app.get('/api/alerts', (req, res) => {
+  res.json({ alerts: readEvents({ type: 'alert', limit: Number(req.query.limit ?? 15) }) });
+});
+
+// ---------- proactive layer ----------
+app.get('/api/briefing/latest', (_req, res) => {
+  const b = latestBriefing();
+  res.json(b ?? { none: true });
+});
+
+let briefingRunning = false;
+app.post('/api/briefing/run', async (_req, res) => {
+  if (briefingRunning) { res.status(409).json({ error: 'briefing already running' }); return; }
+  briefingRunning = true;
+  try {
+    const b = await runBriefing();
+    res.json(b);
+  } catch (err) {
+    res.status(500).json({ error: String(err) });
+  } finally {
+    briefingRunning = false;
+  }
+});
+
+app.post('/api/scans/:job/run', async (req, res) => {
+  const job = req.params.job as keyof typeof JOBS;
+  if (!JOBS[job]) { res.status(404).json({ error: `unknown scan; valid: ${Object.keys(JOBS).join(', ')}` }); return; }
+  try {
+    res.json({ summary: await runScan(job) });
+  } catch (err) {
+    res.status(500).json({ error: String(err) });
+  }
+});
+
+// ---------- policy (always-allow) admin ----------
+app.get('/api/policies', (_req, res) => {
+  res.json({ rules: listPolicyRules() });
+});
+app.delete('/api/policies/:tool', (req, res) => {
+  const ok = removePolicyRule(req.params.tool);
+  res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: 'no such rule' });
+});
+
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, phase: 3, agents: ['chief-of-staff', 'sales', 'accounting', 'marketing', 'ecommerce'] });
+  res.json({ ok: true, phase: 5, agents: ['chief-of-staff', 'sales', 'accounting', 'marketing', 'ecommerce', 'support', 'finops'] });
 });
 
 const PORT = Number(process.env.PORT ?? 3141);
 app.listen(PORT, () => {
   console.log(`Cabinet chat running at http://localhost:${PORT}`);
+  startScheduler();
 });

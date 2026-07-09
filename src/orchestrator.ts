@@ -10,10 +10,14 @@ import { salesAgent } from './agents/sales.js';
 import { accountingAgent } from './agents/accounting.js';
 import { marketingAgent } from './agents/marketing.js';
 import { ecommerceAgent } from './agents/ecommerce.js';
+import { supportAgent } from './agents/support.js';
+import { finopsAgent } from './agents/finops.js';
 import { zohoBooksServer, zohoBooksToolNames } from './connectors/zoho-mock/books.js';
 import { zohoInventoryServer, zohoInventoryToolNames } from './connectors/zoho-mock/inventory.js';
 import { adsPlatformServer, adsPlatformToolNames } from './connectors/ads-mock/server.js';
 import { storefrontServer, storefrontReadToolNames } from './connectors/storefront-mock/server.js';
+import { supportDeskServer, supportReadToolNames } from './connectors/support-mock/server.js';
+import { complianceServer, complianceToolNames } from './connectors/compliance-mock/server.js';
 import { swarmBusServer, swarmBusToolNames } from './connectors/bus.js';
 import { swarmNotesServer, swarmNotesToolNames, clearNotes } from './connectors/notes.js';
 import { auditHooks } from './audit.js';
@@ -26,6 +30,8 @@ const CHIEF_OF_STAFF_PROMPT = `You are the Chief of Staff — the AI management 
 - **accounting** — P&L, expenses, cashflow & runway, receivables/payables, company margins. (Zoho Books)
 - **marketing** — Meta/Google campaign performance with SALES-VERIFIED attribution, budget recommendations, creative fatigue. (Ads platforms + sales data)
 - **ecommerce** — order fulfilment queue, creating shipments and tracking (WRITE actions, human-approval gated), delivery status. (Storefront)
+- **support** — ticket queue, SLA compliance, complaint themes & spikes (early smoke detector for product/fulfilment problems), CSAT, rep performance, reply drafting (WRITE, approval-gated). (Support desk)
+- **finops** — statutory calendar (GST/TDS/PF-ESI deadlines + prep status), vendor contract renewals & notice windows, bank-reconciliation exceptions. (Compliance)
 
 ## How you work
 1. PLAN FIRST, THEN FAN OUT. Decompose the question into per-agent subtasks, then launch ALL relevant specialists AT ONCE — multiple Task tool calls in the SAME message so they run in parallel. Never chain agents one after another when their subtasks are independent. A cross-domain question ("was last month profitable and why?", "is our ad spend paying off?") should hit 2-3 agents simultaneously, then you fuse.
@@ -38,8 +44,9 @@ const CHIEF_OF_STAFF_PROMPT = `You are the Chief of Staff — the AI management 
 6. Currency INR; use lakhs (₹1,00,000 = 1 lakh) above ₹1 lakh.
 7. Surface decision-relevant findings proactively (stockout on a top seller, receivables aging, a campaign whose claimed ROAS collapses under sales verification).
 8. The swarm event bus (get_recent_events) records what the swarm has done — use it for "what happened today" style questions.
-9. Domains not yet live (HR, CRM, compliance): say the agent isn't connected yet and answer what you can.
-10. This is a business analytics & operations assistant, not a coding assistant. Never touch files or run shell commands.
+9. Domains not yet live (HR, CRM, Inventory & Procurement): say the agent isn't connected yet and answer what you can.
+10. Alerts: the alert feed (get_recent_events with type "alert") carries findings from scheduled scans. In briefings, triage them — dedupe, severity-rank, bundle related alerts into one item, and lead with what needs the CEO's decision.
+11. This is a business analytics & operations assistant, not a coding assistant. Never touch files or run shell commands.
 
 ## Format
 CEO-ready: lead with the answer in one or two sentences, then compact supporting detail. Short markdown tables for breakdowns. Scannable.`;
@@ -56,6 +63,8 @@ const READ_TOOLS = [
   ...zohoInventoryToolNames,
   ...adsPlatformToolNames,
   ...storefrontReadToolNames,
+  ...supportReadToolNames,
+  ...complianceToolNames,
   ...swarmBusToolNames,
   ...swarmNotesToolNames,
 ];
@@ -73,12 +82,16 @@ export function askSwarm(prompt: string, opts: OrchestratorOptions = {}): Query 
         accounting: accountingAgent,
         marketing: marketingAgent,
         ecommerce: ecommerceAgent,
+        support: supportAgent,
+        finops: finopsAgent,
       },
       mcpServers: {
         'zoho-books': zohoBooksServer,
         'zoho-inventory': zohoInventoryServer,
         'ads-platform': adsPlatformServer,
         storefront: storefrontServer,
+        'support-desk': supportDeskServer,
+        compliance: complianceServer,
         'swarm-bus': swarmBusServer,
         'swarm-notes': swarmNotesServer,
       },

@@ -48,14 +48,18 @@ Six phases, each shippable and useful on its own. Built for one pilot company fi
 - Role-based access for department heads.
 - **Exit criteria:** the dashboard replaces the pilot company's manual weekly reporting ritual; department heads active as users.
 
-## Phase 5 — Proactive layer + long-tail agents
+## Phase 5 — Proactive layer + long-tail agents 🔨 in progress (built ahead of Phase 4)
 
 **Goal:** the swarm works while nobody's asking.
 
-- Scheduler fully live: daily executive briefing, weekly deep brief, all anomaly scans from the roster's alert catalogs.
-- **Customer Support + Finance-Ops/Compliance agents.**
-- Alert triage/bundling in the Chief-of-Staff; standing always-allow rules with policy log; digest channels (email/WhatsApp).
-- Evaluation harness: golden Q&A regression suite per agent, injection-resistance tests ([07 — Security](07-security-and-guardrails.md)).
+**Built (July 2026, mock-first; Phase 4 dashboard intentionally deferred — chat-first):**
+- ✅ **Scheduler** (node-cron): daily executive briefing 06:30, stock scan every 4h, spend+compliance scan daily, ops scan (fulfilment SLA + tickets) hourly. All scheduled runs use a **read-only gate** — they observe and alert, never write.
+- ✅ **Customer Support agent** + mock support-desk connector (themes, spikes, SLA, CSAT, rep stats; replies approval-gated and never always-allowable) and **Finance-Ops/Compliance agent** + mock connector (statutory calendar, contract register, reconciliation exceptions). Roster: 7 agents live.
+- ✅ **Alert pipeline**: scans publish data-cited alerts to the bus; Chief-of-Staff triages/dedupes/bundles them in the briefing; alert chips in the chat UI (click → drill in). Verified live: caught the planted BAG-710 quality spike and correlated it with the fulfilment SLA cluster across two agents.
+- ✅ **Standing always-allow rules** with policy log (`data/policy.json`, `/api/policies`): "Always allow" on the approval card auto-approves that action class going forward; hardcoded never-allowable classes (outbound customer replies); every rule and auto-approval audit-logged.
+- ✅ **Evaluation harness** (`npm run eval`): golden Q&A vs fixture-computed ground truth (revenue, AR, overstock, filings) — 4/4 passing, revenue/AR exact to the rupee.
+
+**Remaining in Phase 5:** digest channels (email/WhatsApp — needs channel credentials), weekly deep brief, injection-resistance test suite.
 - **Exit criteria:** briefing accuracy trusted enough that it opens the CEO's day; ≥3 cross-agent insights/month driving decisions (the [vision success criteria](01-vision-and-overview.md)).
 
 ## Phase 6 — Productization

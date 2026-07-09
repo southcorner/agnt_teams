@@ -46,6 +46,14 @@
   .approval button { padding: 6px 16px; font-size: 13px; border-radius: 6px; }
   .approval .reject { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
   .approval .verdict { font-size: 12.5px; margin-top: 6px; }
+  .approval .always { background: transparent; border: 1px solid #6b5416 !important; color: var(--amber); }
+  #alerts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 22px 0; max-width: 900px; margin: 0 auto; width: 100%; }
+  .alertchip { font-size: 12px; padding: 5px 12px; border-radius: 999px; cursor: pointer; border: 1px solid; }
+  .alertchip.warning { background: #2b2313; border-color: #6b5416; color: var(--amber); }
+  .alertchip.critical { background: #331a1e; border-color: #7a2f3a; color: #ff8a95; }
+  .alertchip.info { background: var(--panel2); border-color: var(--border); color: var(--muted); }
+  .briefing { border-left: 3px solid var(--accent); }
+  .briefing .bhead { font-size: 12.5px; color: var(--accent); margin-bottom: 6px; font-weight: 600; }
   /* markdown bits */
   .assistant table { border-collapse: collapse; margin: 8px 0; font-size: 13.5px; }
   .assistant th, .assistant td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
@@ -59,16 +67,18 @@
 <body>
 <header>
   <h1>Cabinet<span style="color:var(--accent)">.ai</span></h1>
-  <span>Chief of Staff · Sales / Accounting / Marketing / Ecommerce · Southcorner Trading Co. (mock data)</span>
+  <span>Chief of Staff · Sales / Accounting / Marketing / Ecommerce / Support / Fin-Ops · Southcorner Trading Co. (mock data)</span>
   <div id="runind"><div class="pulse"></div>agents working…</div>
 </header>
 <div id="chat"></div>
+<div id="alerts"></div>
 <div class="suggestions" id="suggestions">
+  <button id="briefbtn" data-action="briefing">☀ Generate today's briefing</button>
   <button>Was last month profitable? Walk me through it.</button>
-  <button>Is our ad spend actually paying off? Verify against real sales.</button>
+  <button>What are customers complaining about, and is anything spiking?</button>
+  <button>Any filings or contract renewals I need to act on?</button>
   <button>What's in the fulfilment queue? Ship anything breaching SLA.</button>
-  <button>Which products should I worry about — stockouts or dead stock?</button>
-  <button>What has the swarm done today?</button>
+  <button>Is our ad spend actually paying off?</button>
 </div>
 <form id="form">
   <input id="input" placeholder="Ask your management team anything…" autocomplete="off" />
@@ -214,6 +224,7 @@ function makeApprovalCard(data) {
     <div class="btns">
       <button class="approve">Approve</button>
       <button class="reject">Reject</button>
+      <button class="always" title="Approve and stop asking for this action type">Always allow ${esc(toolShort)}</button>
     </div>
     <div class="verdict"></div>`;
   const decide = async (decision) => {
@@ -226,19 +237,74 @@ function makeApprovalCard(data) {
   };
   card.querySelector('.approve').onclick = () => decide('approve');
   card.querySelector('.reject').onclick = () => decide('reject');
+  card.querySelector('.always').onclick = () => decide('always');
   return card;
 }
 function markApprovalResolved(id, decision) {
   const card = document.querySelector(`[data-approval-id="${id}"]`);
   if (!card) return;
   card.querySelectorAll('button').forEach(b => b.disabled = true);
-  card.querySelector('.verdict').textContent = decision === 'approve' ? '✓ Approved — executing' : '✗ Rejected';
-  card.querySelector('.verdict').style.color = decision === 'approve' ? 'var(--ok)' : '#e06c75';
+  const v = card.querySelector('.verdict');
+  v.textContent = decision === 'reject' ? '✗ Rejected'
+    : decision === 'always' ? '✓ Approved — this action type is now always allowed'
+    : '✓ Approved — executing';
+  v.style.color = decision === 'reject' ? '#e06c75' : 'var(--ok)';
 }
+
+// ---------- alerts + briefing (proactive layer) ----------
+async function loadAlerts() {
+  try {
+    const { alerts } = await (await fetch('/api/alerts')).json();
+    const box = document.getElementById('alerts');
+    box.innerHTML = '';
+    for (const a of alerts.slice(0, 6)) {
+      const chip = document.createElement('div');
+      chip.className = 'alertchip ' + (a.payload.severity || 'info');
+      chip.textContent = `${a.payload.severity === 'critical' ? '⛔' : a.payload.severity === 'warning' ? '⚠' : 'ℹ'} ${a.payload.title}`;
+      chip.title = a.payload.detail || '';
+      chip.onclick = () => ask(`About this alert: "${a.payload.title}" — give me the full picture and what I should do.`);
+      box.appendChild(chip);
+    }
+  } catch {}
+}
+async function loadBriefing() {
+  try {
+    const b = await (await fetch('/api/briefing/latest')).json();
+    if (b.none) return;
+    const div = document.createElement('div');
+    div.className = 'msg assistant briefing';
+    div.innerHTML = `<div class="bhead">☀ Daily briefing — ${b.date}</div>` + renderMd(b.markdown);
+    chat.prepend(div);
+  } catch {}
+}
+async function generateBriefing(btn) {
+  btn.disabled = true; btn.textContent = '☀ Compiling briefing…';
+  document.body.classList.add('busy');
+  try {
+    const r = await fetch('/api/briefing/run', { method: 'POST' });
+    const b = await r.json();
+    if (b.error) throw new Error(b.error);
+    const div = document.createElement('div');
+    div.className = 'msg assistant briefing fadein';
+    div.innerHTML = `<div class="bhead">☀ Daily briefing — ${b.date}</div>` + renderMd(b.markdown);
+    chat.appendChild(div);
+    div.scrollIntoView();
+    loadAlerts();
+  } catch (e) {
+    alert('Briefing failed: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '☀ Generate today’s briefing';
+    document.body.classList.remove('busy');
+  }
+}
+loadAlerts();
+loadBriefing();
 
 form.addEventListener('submit', (e) => { e.preventDefault(); const v = input.value.trim(); if (v) ask(v); });
 document.getElementById('suggestions').addEventListener('click', (e) => {
-  if (e.target.tagName === 'BUTTON') ask(e.target.textContent);
+  if (e.target.tagName !== 'BUTTON') return;
+  if (e.target.dataset.action === 'briefing') generateBriefing(e.target);
+  else ask(e.target.textContent);
 });
 input.focus();
 </script>
