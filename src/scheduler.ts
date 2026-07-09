@@ -75,7 +75,7 @@ export const JOBS: Record<string, { schedule: string; prompt: string }> = {
   },
   spend_compliance_scan: {
     schedule: '0 7 * * *',
-    prompt: `${SCAN_RULES}\n\nScan task: delegate in parallel to (a) the accounting agent — check AR aging (alert if any bucket over 60 days is material) and cash position (alert if runway under 6 months); (b) the finops agent — check the compliance calendar (alert on filings due within 7 days not "ready") and contract register (alert on open decision windows for auto-renewing contracts).`,
+    prompt: `${SCAN_RULES}\n\nScan task: delegate in parallel to (a) the accounting agent — check AR aging (alert if any bucket over 60 days is material) and cash position (alert if runway under 6 months); (b) the finops agent — check the compliance calendar (alert on filings due within 7 days not "ready") and contract register (alert on open decision windows for auto-renewing contracts); (c) the marketing agent — check ad account_balances on every platform (alert when days of spend left < 5, CRITICAL when < 2 — campaigns pause at zero balance; include the platform, balance, daily spend and days left); (d) the ecommerce agent — check upcoming_platform_payments (alert on any charge due within 7 days, with amount and payment method; escalate anything with a failure risk like an expiring card).`,
   },
   ops_scan: {
     schedule: '0 * * * *',

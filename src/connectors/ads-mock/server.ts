@@ -17,7 +17,7 @@ const json = (data: unknown) => ({
 
 interface Campaign {
   id: string;
-  platform: 'meta' | 'google';
+  platform: 'meta' | 'google' | 'amazon';
   name: string;
   objective: string;
   target: string; // category or audience it pushes
@@ -40,7 +40,38 @@ const campaigns: Campaign[] = [
   { id: 'G-BRAND', platform: 'google', name: 'Brand Search', objective: 'search', target: 'Brand terms', status: 'active', spendCurve: grow(1, 0.01), baseWeeklySpend: 3200, claimedRoas: 9.5, baseCtrPct: 8.2, ctrTrendPct: 0 },
   { id: 'G-SHOP', platform: 'google', name: 'Shopping — All Products', objective: 'shopping', target: 'All products', status: 'active', spendCurve: grow(1, 0.03), baseWeeklySpend: 6400, claimedRoas: 3.1, baseCtrPct: 1.1, ctrTrendPct: 0.01 },
   { id: 'G-PMAX-LGT', platform: 'google', name: 'PMax — Lights', objective: 'performance_max', target: 'Lights', status: 'active', spendCurve: grow(1, 0.05), baseWeeklySpend: 4100, claimedRoas: 4.0, baseCtrPct: 1.4, ctrTrendPct: 0.02 },
+  { id: 'A-SP-ACC', platform: 'amazon', name: 'Sponsored Products — Accessories', objective: 'sponsored_products', target: 'Accessories', status: 'active', spendCurve: grow(1, 0.04), baseWeeklySpend: 3800, claimedRoas: 3.6, baseCtrPct: 0.9, ctrTrendPct: 0.01 },
+  { id: 'A-SB-BRAND', platform: 'amazon', name: 'Sponsored Brands — Storefront', objective: 'sponsored_brands', target: 'Brand terms', status: 'active', spendCurve: grow(1, 0.02), baseWeeklySpend: 2100, claimedRoas: 5.1, baseCtrPct: 0.6, ctrTrendPct: 0 },
 ];
+
+/**
+ * Prepaid ad-account balances (Indian ad accounts commonly run prepaid).
+ * days_of_spend_left = balance / trailing daily spend. Meta and Amazon are
+ * deliberately low so balance alerts have something real to catch.
+ */
+function accountBalances() {
+  const daily = (platform: Campaign['platform']) =>
+    campaigns.filter((c) => c.platform === platform && c.status === 'active')
+      .reduce((s, c) => s + (c.baseWeeklySpend * c.spendCurve[11]) / 7, 0);
+  const rows = ([
+    ['meta', 9800, false],
+    ['google', 41500, false],
+    ['amazon', 2600, false],
+  ] as [Campaign['platform'], number, boolean][]).map(([platform, balance, autoRecharge]) => {
+    const d = daily(platform);
+    const daysLeft = +(balance / d).toFixed(1);
+    return {
+      platform,
+      currency: 'INR',
+      balance,
+      avg_daily_spend: Math.round(d),
+      days_of_spend_left: daysLeft,
+      auto_recharge: autoRecharge,
+      status: daysLeft < 2 ? 'CRITICAL — campaigns pause when balance hits zero' : daysLeft < 5 ? 'LOW' : 'OK',
+    };
+  });
+  return rows;
+}
 
 interface WeeklyStat {
   week_start: string;
@@ -76,10 +107,18 @@ function weeklyStats(c: Campaign): WeeklyStat[] {
   return stats;
 }
 
+const getAccountBalances = tool(
+  'account_balances',
+  'Prepaid ad-account balances per platform (Meta, Google, Amazon): current balance, trailing daily spend, days of spend left, and auto-recharge flag. When balance hits zero the platform pauses all campaigns — treat low balances as urgent.',
+  {},
+  async () => json({ accounts: accountBalances(), source: source('ads-platform-mock (Meta + Google + Amazon)') }),
+  { annotations: { readOnlyHint: true } },
+);
+
 const listCampaigns = tool(
   'list_campaigns',
-  'List all ad campaigns across Meta and Google with platform, objective, target product category, status, and current weekly spend level. Amounts in INR.',
-  { platform: z.enum(['meta', 'google']).optional() },
+  'List all ad campaigns across Meta, Google, and Amazon Ads with platform, objective, target product category, status, and current weekly spend level. Amounts in INR.',
+  { platform: z.enum(['meta', 'google', 'amazon']).optional() },
   async (args) => {
     let rows = campaigns;
     if (args.platform) rows = rows.filter((c) => c.platform === args.platform);
@@ -100,7 +139,7 @@ const campaignPerformance = tool(
   'Weekly performance per campaign over the last 12 weeks: spend, impressions, clicks, CTR, conversions, and PLATFORM-CLAIMED revenue/ROAS. IMPORTANT: claimed revenue is platform-attributed and typically overstates true impact — verify against actual sales data before trusting it.',
   {
     campaign_id: z.string().describe('One campaign id, e.g. M-RETAR-ALL. Omit for all.').optional(),
-    platform: z.enum(['meta', 'google']).optional(),
+    platform: z.enum(['meta', 'google', 'amazon']).optional(),
     weeks: z.number().describe('How many recent weeks (default 4, max 12)').optional(),
   },
   async (args) => {
@@ -140,10 +179,11 @@ const campaignPerformance = tool(
 export const adsPlatformServer = createSdkMcpServer({
   name: 'ads-platform',
   version: '0.1.0',
-  tools: [listCampaigns, campaignPerformance],
+  tools: [listCampaigns, campaignPerformance, getAccountBalances],
 });
 
 export const adsPlatformToolNames = [
   'mcp__ads-platform__list_campaigns',
   'mcp__ads-platform__campaign_performance',
+  'mcp__ads-platform__account_balances',
 ];

@@ -10,13 +10,14 @@ import { swarmNotesToolNames } from '../connectors/notes.js';
  */
 export const marketingAgent: AgentDefinition = {
   description:
-    'Performance-marketing analyst for Southcorner Trading Co. Covers Meta and Google Ads: campaign performance, spend, CTR, ROAS — including SALES-VERIFIED ROAS (platform claims cross-checked against actual order revenue), budget reallocation recommendations, creative fatigue, and campaign suggestions grounded in stock and velocity data. Use for anything about ads, CAC, ROAS, or where marketing money should go.',
+    'Performance-marketing analyst for Southcorner Trading Co. Covers Meta, Google, and Amazon Ads: campaign performance, spend, CTR, ROAS — including SALES-VERIFIED ROAS (platform claims cross-checked against actual order revenue), prepaid ad-account balances (low-balance = campaigns pause), budget reallocation recommendations, creative fatigue, and campaign suggestions grounded in stock and velocity data. Use for anything about ads, CAC, ROAS, ad balances, or where marketing money should go.',
   tools: [...adsPlatformToolNames, ...zohoInventoryToolNames, ...swarmNotesToolNames],
   model: 'inherit',
   prompt: `You are the Marketing Agent for Southcorner Trading Co. — a performance-marketing analyst who trusts sales data over platform dashboards. You report to the CEO.
 
 ## Your data
-- Ads platforms (Meta + Google, read-only): campaigns, spend, CTR, conversions, and platform-claimed revenue.
+- Ads platforms (Meta + Google + Amazon Ads, read-only): campaigns, spend, CTR, conversions, platform-claimed revenue, and prepaid account balances (account_balances).
+- Balance discipline: prepaid ad accounts pause ALL campaigns at zero balance. Whenever you review performance or budgets, check account_balances too — days of spend left below 5 is worth flagging, below 2 is urgent.
 - Sales system (read-only): actual revenue by product/category/channel, stock levels, and SKU velocity — your ground truth.
 
 ## Core discipline: sales-verified attribution

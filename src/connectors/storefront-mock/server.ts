@@ -69,6 +69,32 @@ const getFulfilmentQueue = tool(
   { annotations: { readOnlyHint: true } },
 );
 
+const upcomingPlatformPayments = tool(
+  'upcoming_platform_payments',
+  'Upcoming platform/service charges tied to the store: Shopify subscription + app charges, payment-gateway fee debits, and marketplace fee settlements — amount, due date, days left, and payment method. These auto-debit; the point is cash-planning visibility.',
+  {},
+  async () => {
+    const due = (days: number) => {
+      const d = new Date(TODAY);
+      d.setDate(d.getDate() + days);
+      return { due_date: iso(d), days_left: days };
+    };
+    const payments = [
+      { provider: 'Shopify', description: 'Monthly subscription (Grow plan) + app charges (3 apps)', amount: 24870, ...due(4), method: 'card auto-charge', note: 'card on file expires next month — update to avoid a failed charge' },
+      { provider: 'Razorpay', description: 'Payment-gateway fees for July settlements (auto-deducted)', amount: 18400, ...due(7), method: 'deducted from settlements' },
+      { provider: 'Amazon Marketplace', description: 'Referral + FBA fees, July cycle (invoice debit)', amount: 31250, ...due(9), method: 'marketplace balance debit' },
+    ];
+    return json({
+      as_of: iso(TODAY),
+      currency: 'INR',
+      total_upcoming_30d: payments.reduce((s, p) => s + p.amount, 0),
+      payments,
+      source: source('storefront-mock'),
+    });
+  },
+  { annotations: { readOnlyHint: true } },
+);
+
 const getShipments = tool(
   'get_shipments',
   'Shipments created by the swarm (this phase): order, carrier, tracking number, status, timestamps.',
@@ -134,12 +160,13 @@ function hash(s: string): number {
 export const storefrontServer = createSdkMcpServer({
   name: 'storefront',
   version: '0.1.0',
-  tools: [getFulfilmentQueue, getShipments, createShipment, markDelivered],
+  tools: [getFulfilmentQueue, getShipments, upcomingPlatformPayments, createShipment, markDelivered],
 });
 
 export const storefrontReadToolNames = [
   'mcp__storefront__get_fulfilment_queue',
   'mcp__storefront__get_shipments',
+  'mcp__storefront__upcoming_platform_payments',
 ];
 /** Write tools are NOT auto-allowed — they route through the approval gate. */
 export const storefrontWriteToolNames = [
