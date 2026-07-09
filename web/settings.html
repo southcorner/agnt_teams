@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cabinet — Settings</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --text: #e8eaf0;
+    --muted: #8b93a7; --accent: #4f8cff; --border: #262b36; --ok: #3ecf8e; --amber: #f0c552;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14.5px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 26px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 14px; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; }
+  header a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  header a:hover { color: var(--accent); }
+  main { max-width: 980px; margin: 0 auto; padding: 26px 22px 80px; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 34px 0 14px; }
+  h2:first-child { margin-top: 0; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+  .chead { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .chead .name { font-weight: 600; font-size: 15px; }
+  .chead .caps { font-size: 11.5px; color: var(--muted); }
+  .chead .spacer { flex: 1; }
+  .pill { font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .pill.on { border-color: #2f5d46; color: var(--ok); background: #12241c; }
+  .pill.off { border-color: #5a2f36; color: #ff8a95; background: #241216; }
+  .pill.mock { border-color: #4a4420; color: var(--amber); }
+  .cbody { display: none; margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .card.open .cbody { display: block; }
+  .row { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  label.field { display: block; margin-bottom: 10px; }
+  label.field span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type=text], input[type=password] { width: 100%; max-width: 440px; background: var(--panel2); border: 1px solid var(--border); color: var(--text); border-radius: 7px; padding: 8px 11px; font-size: 13.5px; }
+  input:focus { outline: 1px solid var(--accent); }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; user-select: none; }
+  .switch input { display: none; }
+  .track { width: 36px; height: 20px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); position: relative; transition: background .2s; }
+  .track::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); top: 2px; left: 3px; transition: all .2s; }
+  .switch input:checked + .track { background: #1d3a2c; border-color: #2f5d46; }
+  .switch input:checked + .track::after { left: 17px; background: var(--ok); }
+  .btn { background: var(--accent); border: 0; color: #fff; border-radius: 7px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
+  .btn.ghost { background: var(--panel2); border: 1px solid var(--border); color: var(--text); }
+  .msg { font-size: 12.5px; margin-left: 10px; }
+  .modes { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .modes button { background: var(--panel2); color: var(--muted); border: 0; padding: 6px 16px; font-size: 12.5px; cursor: pointer; }
+  .modes button.active { background: var(--accent); color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 13.5px; text-align: left; }
+  th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; }
+  code { background: var(--panel2); padding: 2px 7px; border-radius: 5px; font-size: 12px; }
+  .del { background: none; border: 1px solid var(--border); color: #ff8a95; border-radius: 6px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
+  .note { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cabinet<span style="color:var(--accent)">.ai</span> · Settings</h1>
+  <a href="/">← back to chat</a>
+</header>
+<main>
+  <h2>Connectors</h2>
+  <p class="note" style="margin:0 0 14px">Each connector feeds one or more agents. Disable a connector and its agent goes offline for the whole swarm. <b>Mock</b> serves deterministic fixture data; <b>Live</b> stores credentials for the real API client (shipping with the real-connector milestone).</p>
+  <div id="connectors"></div>
+
+  <h2>Scheduled runs</h2>
+  <div class="card"><table id="jobs"></table>
+  <p class="note">Toggles apply at the next scheduled fire time. Each run consumes model usage while the server is up.</p></div>
+
+  <h2>Always-allow rules</h2>
+  <div class="card">
+    <table id="policies"></table>
+    <p class="note">Action classes approved to run without asking. Added from the "Always allow" button on approval cards; revoke any time. Outbound customer replies can never be always-allowed.</p>
+  </div>
+</main>
+<script>
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+async function loadConnectors() {
+  const { connectors } = await (await fetch('/api/connectors')).json();
+  const box = document.getElementById('connectors');
+  box.innerHTML = '';
+  for (const c of connectors) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="chead">
+        <span class="name">${esc(c.label)}</span>
+        <span class="caps">${c.capabilities.map(esc).join(' · ')}${c.requiredBy.length ? ' → ' + c.requiredBy.map(esc).join(', ') + ' agent' : ''}</span>
+        <span class="spacer"></span>
+        <span class="pill mock">${c.mode}</span>
+        <span class="pill ${c.enabled ? 'on' : 'off'}">${c.enabled ? 'enabled' : 'disabled'}</span>
+      </div>
+      <div class="cbody">
+        <div class="row">
+          <label class="switch"><input type="checkbox" class="en" ${c.enabled ? 'checked' : ''}/><span class="track"></span> Enabled</label>
+          <span class="modes">
+            <button class="m-mock ${c.mode === 'mock' ? 'active' : ''}">Mock</button>
+            <button class="m-live ${c.mode === 'live' ? 'active' : ''}">Live</button>
+          </span>
+        </div>
+        <div class="creds">
+          ${c.credentialFields.map((f) => `
+            <label class="field"><span>${esc(f.label)}</span>
+              <input type="${f.secret ? 'password' : 'text'}" data-key="${esc(f.key)}" value="${esc(c.credentials[f.key])}" placeholder="${esc(f.placeholder || '')}" autocomplete="off"/>
+            </label>`).join('') || '<p class="note">No credentials needed.</p>'}
+        </div>
+        <div class="row">
+          <button class="btn save">Save</button>
+          <button class="btn ghost test">Test connection</button>
+          <span class="msg"></span>
+        </div>
+      </div>`;
+    card.querySelector('.chead').onclick = () => card.classList.toggle('open');
+    const msg = card.querySelector('.msg');
+    let mode = c.mode;
+    card.querySelector('.m-mock').onclick = () => { mode = 'mock'; card.querySelector('.m-mock').classList.add('active'); card.querySelector('.m-live').classList.remove('active'); };
+    card.querySelector('.m-live').onclick = () => { mode = 'live'; card.querySelector('.m-live').classList.add('active'); card.querySelector('.m-mock').classList.remove('active'); };
+    card.querySelector('.save').onclick = async () => {
+      const credentials = {};
+      card.querySelectorAll('.creds input').forEach((i) => { credentials[i.dataset.key] = i.value; });
+      const enabled = card.querySelector('.en').checked;
+      const r = await fetch('/api/connectors/' + c.id, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled, mode, credentials }),
+      });
+      msg.textContent = r.ok ? '✓ saved — applies to the next question' : 'save failed';
+      msg.style.color = r.ok ? 'var(--ok)' : '#ff8a95';
+      loadConnectors();
+    };
+    card.querySelector('.test').onclick = async () => {
+      msg.textContent = 'testing…'; msg.style.color = 'var(--muted)';
+      const r = await (await fetch('/api/connectors/' + c.id + '/test', { method: 'POST' })).json();
+      msg.textContent = (r.ok ? '✓ ' : '✗ ') + r.message;
+      msg.style.color = r.ok ? 'var(--ok)' : 'var(--amber)';
+    };
+    box.appendChild(card);
+  }
+}
+
+async function loadJobs() {
+  const { jobs } = await (await fetch('/api/jobs')).json();
+  const t = document.getElementById('jobs');
+  t.innerHTML = '<tr><th>Job</th><th>Schedule (cron)</th><th>Enabled</th></tr>' + jobs.map((j) => `
+    <tr><td>${esc(j.name)}</td><td><code>${esc(j.schedule)}</code></td>
+    <td><label class="switch"><input type="checkbox" data-job="${esc(j.name)}" ${j.enabled ? 'checked' : ''}/><span class="track"></span></label></td></tr>`).join('');
+  t.querySelectorAll('input[data-job]').forEach((i) => {
+    i.onchange = () => fetch('/api/jobs/' + i.dataset.job, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: i.checked }),
+    });
+  });
+}
+
+async function loadPolicies() {
+  const { rules } = await (await fetch('/api/policies')).json();
+  const t = document.getElementById('policies');
+  t.innerHTML = '<tr><th>Action class</th><th>Added</th><th></th></tr>' +
+    (rules.length ? rules.map((r) => `
+      <tr><td><code>${esc(r.tool.replace(/^mcp__[^_]+(?:-[^_]+)*__/, ''))}</code></td><td>${new Date(r.addedAt).toLocaleString()}</td>
+      <td><button class="del" data-tool="${esc(r.tool)}">Revoke</button></td></tr>`).join('')
+    : '<tr><td colspan="3" style="color:var(--muted);font-style:italic">No standing rules — every write action asks for approval.</td></tr>');
+  t.querySelectorAll('.del').forEach((b) => {
+    b.onclick = async () => { await fetch('/api/policies/' + encodeURIComponent(b.dataset.tool), { method: 'DELETE' }); loadPolicies(); };
+  });
+}
+
+loadConnectors(); loadJobs(); loadPolicies();
+</script>
+</body>
+</html>

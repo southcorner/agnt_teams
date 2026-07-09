@@ -21,6 +21,7 @@ import { auditWrite } from './audit.js';
 import { makeApprovalGate, resolveApproval, listPendingApprovals, listPolicyRules, removePolicyRule } from './approvals.js';
 import { readEvents } from './events.js';
 import { startScheduler, runBriefing, runScan, latestBriefing, JOBS } from './scheduler.js';
+import { connectorsView, updateConnector, CONNECTOR_DEFS, getSettings, setJobEnabled } from './registry.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -176,6 +177,51 @@ app.post('/api/scans/:job/run', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: String(err) });
   }
+});
+
+// ---------- connector settings ----------
+app.get('/api/connectors', (_req, res) => {
+  res.json({ connectors: connectorsView() });
+});
+
+app.put('/api/connectors/:id', (req, res) => {
+  const { enabled, mode, credentials } = req.body as { enabled?: boolean; mode?: 'mock' | 'live'; credentials?: Record<string, string> };
+  // drop masked placeholders so saving the form never overwrites real secrets
+  const cleaned = Object.fromEntries(Object.entries(credentials ?? {}).filter(([, v]) => v !== '•set•'));
+  const next = updateConnector(req.params.id, { enabled, mode, credentials: cleaned });
+  if (!next) { res.status(404).json({ error: 'unknown connector' }); return; }
+  res.json({ ok: true });
+});
+
+app.post('/api/connectors/:id/test', (req, res) => {
+  const def = CONNECTOR_DEFS.find((d) => d.id === req.params.id);
+  if (!def) { res.status(404).json({ error: 'unknown connector' }); return; }
+  const st = getSettings().connectors[def.id];
+  if (st.mode === 'mock') {
+    res.json({ ok: true, message: 'Mock mode — fixture data serves this connector; no external call made.' });
+    return;
+  }
+  const missing = def.credentialFields.filter((f) => !st.credentials[f.key]).map((f) => f.label);
+  if (missing.length) {
+    res.json({ ok: false, message: `Missing credentials: ${missing.join(', ')}` });
+  } else {
+    res.json({ ok: false, message: 'Credentials stored. Live API client for this connector ships with the real-connector milestone — until then it keeps serving mock data.' });
+  }
+});
+
+app.get('/api/jobs', (_req, res) => {
+  const s = getSettings();
+  res.json({
+    jobs: Object.entries({ daily_briefing: '30 6 * * *', ...Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [k, v.schedule])) })
+      .map(([name, schedule]) => ({ name, schedule, enabled: s.jobs[name] ?? true })),
+  });
+});
+
+app.patch('/api/jobs/:name', (req, res) => {
+  const { enabled } = req.body as { enabled?: boolean };
+  if (typeof enabled !== 'boolean') { res.status(400).json({ error: 'enabled (boolean) required' }); return; }
+  const ok = setJobEnabled(req.params.name, enabled);
+  res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: 'unknown job' });
 });
 
 // ---------- policy (always-allow) admin ----------

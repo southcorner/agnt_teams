@@ -5,7 +5,8 @@
  * fuses their answers, and coordinates approval-gated write actions.
  * Phase 3 roster: Sales, Accounting, Marketing, Ecommerce.
  */
-import { query, type CanUseTool, type Query } from '@anthropic-ai/claude-agent-sdk';
+import { query, type AgentDefinition, type CanUseTool, type Query } from '@anthropic-ai/claude-agent-sdk';
+import { connectorEnabled, enabledAdPlatforms } from './registry.js';
 import { salesAgent } from './agents/sales.js';
 import { accountingAgent } from './agents/accounting.js';
 import { marketingAgent } from './agents/marketing.js';
@@ -58,46 +59,69 @@ export interface OrchestratorOptions {
   canUseTool?: CanUseTool;
 }
 
-const READ_TOOLS = [
-  ...zohoBooksToolNames,
-  ...zohoInventoryToolNames,
-  ...adsPlatformToolNames,
-  ...storefrontReadToolNames,
-  ...supportReadToolNames,
-  ...complianceToolNames,
-  ...swarmBusToolNames,
-  ...swarmNotesToolNames,
-];
+/**
+ * Assemble the swarm from the connector registry (data/settings.json).
+ * Disabled connectors unload their MCP server; agents whose required
+ * connector is off drop out of the roster. Evaluated per query, so
+ * settings changes apply without a restart.
+ */
+function assembleSwarm() {
+  const adsOn = enabledAdPlatforms().length > 0;
+  const bundles = [
+    { key: 'zoho-books', on: connectorEnabled('zoho-books'), server: zohoBooksServer, readTools: zohoBooksToolNames },
+    { key: 'zoho-inventory', on: connectorEnabled('zoho-inventory'), server: zohoInventoryServer, readTools: zohoInventoryToolNames },
+    { key: 'ads-platform', on: adsOn, server: adsPlatformServer, readTools: adsPlatformToolNames },
+    { key: 'storefront', on: connectorEnabled('storefront'), server: storefrontServer, readTools: storefrontReadToolNames },
+    { key: 'support-desk', on: connectorEnabled('support-desk'), server: supportDeskServer, readTools: supportReadToolNames },
+    { key: 'compliance', on: connectorEnabled('compliance'), server: complianceServer, readTools: complianceToolNames },
+    { key: 'swarm-bus', on: true, server: swarmBusServer, readTools: swarmBusToolNames },
+    { key: 'swarm-notes', on: true, server: swarmNotesServer, readTools: swarmNotesToolNames },
+  ];
+  const mcpServers: Record<string, unknown> = {};
+  const loadedReadTools: string[] = [];
+  for (const b of bundles) {
+    if (!b.on) continue;
+    mcpServers[b.key] = b.server;
+    loadedReadTools.push(...b.readTools);
+  }
+  const loadedPrefixes = bundles.filter((b) => b.on).map((b) => `mcp__${b.key}__`);
+  const toolLoaded = (t: string) => loadedPrefixes.some((p) => t.startsWith(p));
+
+  const roster: Record<string, AgentDefinition> = {};
+  const offline: string[] = [];
+  const candidates: [string, AgentDefinition, boolean][] = [
+    ['sales', salesAgent, connectorEnabled('zoho-inventory')],
+    ['accounting', accountingAgent, connectorEnabled('zoho-books')],
+    ['marketing', marketingAgent, adsOn],
+    ['ecommerce', ecommerceAgent, connectorEnabled('storefront')],
+    ['support', supportAgent, connectorEnabled('support-desk')],
+    ['finops', finopsAgent, connectorEnabled('compliance')],
+  ];
+  for (const [name, def, on] of candidates) {
+    if (!on) { offline.push(name); continue; }
+    // strip tools whose server isn't loaded (e.g. marketing's sales tools when zoho-inventory is off)
+    roster[name] = { ...def, tools: (def.tools ?? []).filter(toolLoaded) };
+  }
+  const rosterNote = offline.length
+    ? `\n\n## Currently OFFLINE agents (their connector is disabled in Settings): ${offline.join(', ')}. Do not delegate to them; if asked about their domain, say the connector is disabled and can be re-enabled in Settings.`
+    : '';
+  return { mcpServers, loadedReadTools, roster, rosterNote };
+}
 
 /** Start a Chief-of-Staff query. Returns the SDK message stream. */
 export function askSwarm(prompt: string, opts: OrchestratorOptions = {}): Query {
   clearNotes(); // fresh working board per run
+  const { mcpServers, loadedReadTools, roster, rosterNote } = assembleSwarm();
   return query({
     prompt,
     options: {
       model: 'opus',
-      systemPrompt: CHIEF_OF_STAFF_PROMPT,
-      agents: {
-        sales: salesAgent,
-        accounting: accountingAgent,
-        marketing: marketingAgent,
-        ecommerce: ecommerceAgent,
-        support: supportAgent,
-        finops: finopsAgent,
-      },
-      mcpServers: {
-        'zoho-books': zohoBooksServer,
-        'zoho-inventory': zohoInventoryServer,
-        'ads-platform': adsPlatformServer,
-        storefront: storefrontServer,
-        'support-desk': supportDeskServer,
-        compliance: complianceServer,
-        'swarm-bus': swarmBusServer,
-        'swarm-notes': swarmNotesServer,
-      },
+      systemPrompt: CHIEF_OF_STAFF_PROMPT + rosterNote,
+      agents: roster,
+      mcpServers: mcpServers as never,
       // Read tools + delegation are auto-allowed. Write tools are deliberately
       // NOT listed: they fall through to canUseTool (the approval gate).
-      allowedTools: ['Task', 'Agent', ...READ_TOOLS],
+      allowedTools: ['Task', 'Agent', ...loadedReadTools],
       disallowedTools: [
         'Bash', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Read', 'Glob', 'Grep',
         ...BACKGROUND_COORDINATION_TOOLS,

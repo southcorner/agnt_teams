@@ -10,6 +10,7 @@
 import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import { TODAY, iso, daysAgo, source } from '../zoho-mock/data.js';
+import { enabledAdPlatforms } from '../../registry.js';
 
 const json = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }],
@@ -107,11 +108,21 @@ function weeklyStats(c: Campaign): WeeklyStat[] {
   return stats;
 }
 
+/** Platforms whose connector is enabled in Settings. */
+const activePlatforms = () => new Set(enabledAdPlatforms());
+
 const getAccountBalances = tool(
   'account_balances',
-  'Prepaid ad-account balances per platform (Meta, Google, Amazon): current balance, trailing daily spend, days of spend left, and auto-recharge flag. When balance hits zero the platform pauses all campaigns — treat low balances as urgent.',
+  'Prepaid ad-account balances per connected platform (Meta, Google, Amazon): current balance, trailing daily spend, days of spend left, and auto-recharge flag. When balance hits zero the platform pauses all campaigns — treat low balances as urgent.',
   {},
-  async () => json({ accounts: accountBalances(), source: source('ads-platform-mock (Meta + Google + Amazon)') }),
+  async () => {
+    const on = activePlatforms();
+    return json({
+      connected_platforms: [...on],
+      accounts: accountBalances().filter((a) => on.has(a.platform)),
+      source: source('ads-platform-mock'),
+    });
+  },
   { annotations: { readOnlyHint: true } },
 );
 
@@ -120,9 +131,10 @@ const listCampaigns = tool(
   'List all ad campaigns across Meta, Google, and Amazon Ads with platform, objective, target product category, status, and current weekly spend level. Amounts in INR.',
   { platform: z.enum(['meta', 'google', 'amazon']).optional() },
   async (args) => {
-    let rows = campaigns;
+    let rows = campaigns.filter((c) => activePlatforms().has(c.platform));
     if (args.platform) rows = rows.filter((c) => c.platform === args.platform);
     return json({
+      connected_platforms: [...activePlatforms()],
       campaigns: rows.map((c) => ({
         id: c.id, platform: c.platform, name: c.name, objective: c.objective,
         target: c.target, status: c.status,
@@ -143,7 +155,7 @@ const campaignPerformance = tool(
     weeks: z.number().describe('How many recent weeks (default 4, max 12)').optional(),
   },
   async (args) => {
-    let rows = campaigns;
+    let rows = campaigns.filter((c) => activePlatforms().has(c.platform));
     if (args.campaign_id) rows = rows.filter((c) => c.id === args.campaign_id);
     if (args.platform) rows = rows.filter((c) => c.platform === args.platform);
     const weeks = Math.min(args.weeks ?? 4, 12);

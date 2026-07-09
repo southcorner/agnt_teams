@@ -19,6 +19,7 @@ import path from 'node:path';
 import { askSwarm } from './orchestrator.js';
 import { readOnlyGate } from './approvals.js';
 import { auditWrite } from './audit.js';
+import { jobEnabled } from './registry.js';
 
 const BRIEFING_DIR = path.resolve(process.cwd(), 'data', 'briefings');
 
@@ -108,9 +109,16 @@ export function startScheduler(): void {
     console.log('Scheduler disabled (DISABLE_SCHEDULER=1)');
     return;
   }
-  cron.schedule('30 6 * * *', () => { runBriefing().catch((e) => console.error('briefing failed:', e)); });
+  // enabled-flags are checked at fire time, so Settings toggles apply live
+  cron.schedule('30 6 * * *', () => {
+    if (!jobEnabled('daily_briefing')) return;
+    runBriefing().catch((e) => console.error('briefing failed:', e));
+  });
   for (const [name, job] of Object.entries(JOBS)) {
-    cron.schedule(job.schedule, () => { runScan(name).catch((e) => console.error(`${name} failed:`, e)); });
+    cron.schedule(job.schedule, () => {
+      if (!jobEnabled(name)) return;
+      runScan(name).catch((e) => console.error(`${name} failed:`, e));
+    });
   }
   console.log(`Scheduler active: daily briefing 06:30 + ${Object.keys(JOBS).join(', ')}`);
 }
