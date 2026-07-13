@@ -58,6 +58,7 @@
 <header>
   <h1>Cabinet<span style="color:var(--accent)">.ai</span> · Settings</h1>
   <a href="/">← back to chat</a>
+  <a href="/help-connectors.html" style="color:var(--accent)">📖 Where do I get these keys? — setup guide</a>
 </header>
 <main>
   <h2>Connectors</h2>
@@ -109,6 +110,7 @@ async function loadConnectors() {
         <div class="row">
           <button class="btn save">Save</button>
           <button class="btn ghost test">Test connection</button>
+          ${c.credentialFields.length ? `<a href="/help-connectors.html#${esc(c.id)}" style="color:var(--accent);font-size:12.5px">📖 how to get these keys</a>` : ''}
           <span class="msg"></span>
         </div>
       </div>`;

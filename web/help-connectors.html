@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cabinet — Connector setup guide</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e222b; --text: #e8eaf0;
+    --muted: #8b93a7; --accent: #4f8cff; --border: #262b36; --ok: #3ecf8e; --amber: #f0c552;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14.5px/1.6 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 26px; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 14px; position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { font-size: 16px; margin: 0; }
+  header a { color: var(--muted); font-size: 13px; text-decoration: none; }
+  header a:hover { color: var(--accent); }
+  main { max-width: 900px; margin: 0 auto; padding: 26px 22px 90px; }
+  .toc { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px; margin-bottom: 26px; }
+  .toc a { color: var(--accent); text-decoration: none; margin-right: 16px; font-size: 13.5px; display: inline-block; margin-bottom: 4px; }
+  section { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin-bottom: 18px; scroll-margin-top: 70px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .feeds { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  ol { padding-left: 22px; margin: 10px 0; }
+  li { margin-bottom: 9px; }
+  code { background: var(--panel2); padding: 2px 7px; border-radius: 5px; font-size: 12.5px; }
+  a.ext { color: var(--accent); }
+  .map { background: var(--panel2); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 13px; }
+  .map b { color: var(--ok); }
+  .tip { border-left: 3px solid var(--amber); background: #221d10; border-radius: 6px; padding: 9px 14px; margin-top: 12px; font-size: 13px; color: #e8d9a8; }
+  .tip.blue { border-left-color: var(--accent); background: #131b2b; color: #b9cdf2; }
+  .banner { border: 1px solid #2f5d46; background: #12241c; color: #8fe6c0; border-radius: 10px; padding: 12px 16px; margin-bottom: 24px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cabinet<span style="color:var(--accent)">.ai</span> · Connector setup guide</h1>
+  <a href="/settings.html">← back to Settings</a>
+  <a href="/">chat</a>
+</header>
+<main>
+
+<div class="banner">
+  <b>You don't need any of this to use Cabinet today.</b> In <b>Mock</b> mode every connector runs on built-in demo data.
+  These steps are for when you switch a connector to <b>Live</b> and want it reading your real accounts.
+  Create keys with <b>read-only scopes wherever possible</b> — Cabinet's agents are read-first by design.
+</div>
+
+<div class="toc">
+  <a href="#zoho-books">Zoho Books</a>
+  <a href="#zoho-inventory">Zoho Inventory</a>
+  <a href="#storefront">Shopify</a>
+  <a href="#meta-ads">Meta Ads</a>
+  <a href="#google-ads">Google Ads</a>
+  <a href="#amazon-ads">Amazon Ads</a>
+  <a href="#support-desk">Zoho Desk</a>
+</div>
+
+<section id="zoho-books">
+  <h2>Zoho Books</h2>
+  <div class="feeds">Feeds the Accounting agent · P&amp;L, expenses, receivables, cash</div>
+  <ol>
+    <li>Open the <a class="ext" href="https://api-console.zoho.in" target="_blank">Zoho API Console</a> — use the domain matching your account region: <code>api-console.zoho.in</code> (India), <code>.com</code> (US), <code>.eu</code> (Europe). Sign in with the same account that owns Zoho Books.</li>
+    <li>Click <b>Add Client → Self Client → Create</b>. (Self Client is the simplest option for a server-side integration like Cabinet — no redirect URLs needed.)</li>
+    <li>You'll immediately see your <b>Client ID</b> and <b>Client Secret</b> — copy both.</li>
+    <li>Open the <b>Generate Code</b> tab of the Self Client. Enter scope:<br/>
+      <code>ZohoBooks.fullaccess.READ</code> (read-only, recommended) or <code>ZohoBooks.fullaccess.all</code> if you later want write features.<br/>
+      Set duration to 10 minutes, add any description, click <b>Create</b> and copy the generated <b>code</b>.</li>
+    <li>Exchange that code for a <b>Refresh Token</b> within 10 minutes — run this (any terminal with curl):<br/>
+      <code>curl -X POST "https://accounts.zoho.in/oauth/v2/token?grant_type=authorization_code&client_id=YOUR_CLIENT_ID&client_secret=YOUR_SECRET&code=PASTED_CODE"</code><br/>
+      The JSON response contains <code>refresh_token</code> — that's the value Cabinet stores (it doesn't expire).</li>
+    <li><b>Organization ID:</b> in Zoho Books, click the gear icon → <b>Organization Profile</b> — the Organization ID is listed there (a number like <code>60012345678</code>).</li>
+  </ol>
+  <div class="map">Maps to Settings → Zoho Books: <b>OAuth Client ID</b>, <b>OAuth Client Secret</b>, <b>Refresh Token</b>, <b>Organization ID</b>, <b>API Region</b> = <code>in</code> / <code>com</code> / <code>eu</code>.</div>
+  <div class="tip">The accounts URL in step 5 must match your region too: <code>accounts.zoho.in</code> for Indian accounts.</div>
+</section>
+
+<section id="zoho-inventory">
+  <h2>Zoho Inventory</h2>
+  <div class="feeds">Feeds the Sales agent · orders, stock, velocity</div>
+  <ol>
+    <li>Identical flow to Zoho Books above — you can even reuse the <b>same Self Client</b> (same Client ID/Secret).</li>
+    <li>When generating the code (step 4), use scope <code>ZohoInventory.FullAccess.all</code> — or read-only granular scopes like <code>ZohoInventory.salesorders.READ,ZohoInventory.items.READ,ZohoInventory.invoices.READ</code>.</li>
+    <li>If you reuse the client, you can request Books + Inventory scopes in <b>one</b> code generation (comma-separated) and get a single refresh token valid for both — paste it into both connectors.</li>
+    <li>Organization ID is the same one as Books (Inventory shares the org).</li>
+  </ol>
+  <div class="map">Maps to Settings → Zoho Inventory: same five fields as Books.</div>
+</section>
+
+<section id="storefront">
+  <h2>Shopify</h2>
+  <div class="feeds">Feeds the Ecommerce agent · orders, fulfilment, tracking, platform billing</div>
+  <ol>
+    <li>In Shopify admin go to <b>Settings → Apps and sales channels → Develop apps</b>. If you see "Allow custom app development", click it to enable (store owner only).</li>
+    <li>Click <b>Create an app</b>, name it e.g. <code>Cabinet</code>.</li>
+    <li>Open <b>Configuration → Admin API integration</b> and select scopes:<br/>
+      <code>read_orders</code>, <code>read_products</code>, <code>read_inventory</code>, <code>read_fulfillments</code> — plus <code>write_fulfillments</code> and <code>write_inventory</code> only if you want Cabinet's approval-gated fulfilment actions live.</li>
+    <li>Click <b>Install app</b> (top right), confirm.</li>
+    <li>Under <b>API credentials</b>, reveal the <b>Admin API access token</b> (starts <code>shpat_</code>). <b>It is shown exactly once</b> — copy it immediately.</li>
+    <li>Your store domain is the <code>*.myshopify.com</code> address (Settings → Domains), not your custom domain.</li>
+  </ol>
+  <div class="map">Maps to Settings → Shopify: <b>Store domain</b> = <code>yourstore.myshopify.com</code>, <b>Admin API access token</b> = <code>shpat_…</code></div>
+  <div class="tip">If you lose the token, delete the app's credentials and generate a new one — Shopify never re-shows it.</div>
+</section>
+
+<section id="meta-ads">
+  <h2>Meta Ads</h2>
+  <div class="feeds">Feeds the Marketing agent · campaigns, spend, ROAS, account balance</div>
+  <ol>
+    <li>You need a <a class="ext" href="https://business.facebook.com" target="_blank">Meta Business Portfolio</a> that owns the ad account, and a Meta app: create one at <a class="ext" href="https://developers.facebook.com/apps" target="_blank">developers.facebook.com/apps</a> → type <b>Business</b>.</li>
+    <li>In <b>Business Settings → Users → System Users</b>: click <b>Add</b>, create a system user (role: Admin is simplest; Employee works for read-only).</li>
+    <li>Still in System Users → <b>Assign Assets</b>: give it your <b>Ad Account</b> with at least "View performance" access.</li>
+    <li>Click <b>Generate New Token</b>: pick your app, token expiry <b>Never</b>, and permission <code>ads_read</code> (add <code>ads_management</code> only when you want budget actions later). Copy the token.</li>
+    <li><b>Ad Account ID:</b> Business Settings → Accounts → Ad Accounts — the numeric ID; Cabinet wants it in the form <code>act_1234567890</code>.</li>
+  </ol>
+  <div class="map">Maps to Settings → Meta Ads: <b>System User Token</b>, <b>Ad Account ID</b> = <code>act_…</code></div>
+  <div class="tip">System-user tokens don't expire like personal tokens do — never use a token from Graph API Explorer for a server.</div>
+</section>
+
+<section id="google-ads">
+  <h2>Google Ads</h2>
+  <div class="feeds">Feeds the Marketing agent · campaigns, spend, search terms</div>
+  <div class="tip blue">Google's setup is the most bureaucratic of the lot — three separate pieces. Budget 30–60 minutes plus a wait for token approval.</div>
+  <ol>
+    <li><b>Developer token:</b> requires a <b>Manager account (MCC)</b> — create one free at <a class="ext" href="https://ads.google.com/home/tools/manager-accounts/" target="_blank">ads.google.com manager accounts</a>, then in the manager account: <b>Tools & Settings → Setup → API Center</b> → apply. You get a test token instantly; "Basic access" approval (needed for live data) usually takes 1–3 days.</li>
+    <li><b>OAuth client:</b> in <a class="ext" href="https://console.cloud.google.com" target="_blank">Google Cloud Console</a>: create a project → <b>APIs & Services → Library</b> → enable <b>Google Ads API</b> → <b>Credentials → Create credentials → OAuth client ID</b> (type: Desktop app). Configure the consent screen if prompted (External, add yourself as test user).</li>
+    <li><b>Refresh token:</b> easiest via <a class="ext" href="https://developers.google.com/oauthplayground" target="_blank">OAuth Playground</a>: gear icon → "Use your own OAuth credentials" (paste client id/secret) → authorize scope <code>https://www.googleapis.com/auth/adwords</code> → Exchange authorization code → copy the <b>refresh token</b>.</li>
+    <li><b>Customer ID:</b> shown top-right in the Google Ads UI, format <code>123-456-7890</code>.</li>
+  </ol>
+  <div class="map">Maps to Settings → Google Ads: <b>Developer Token</b>, <b>OAuth Refresh Token</b>, <b>Customer ID</b>.</div>
+</section>
+
+<section id="amazon-ads">
+  <h2>Amazon Ads</h2>
+  <div class="feeds">Feeds the Marketing agent · sponsored products/brands, account balance</div>
+  <ol>
+    <li>Request Amazon Ads API access: sign in at the <a class="ext" href="https://advertising.amazon.com" target="_blank">Amazon Ads console</a> → account menu → <b>API access</b> (or apply via the <a class="ext" href="https://advertising.amazon.com/API/docs/en-us/onboarding/overview" target="_blank">onboarding guide</a>). Approval is usually quick for advertisers on their own account.</li>
+    <li>Create a <b>Login with Amazon (LWA) security profile</b>: <a class="ext" href="https://developer.amazon.com/loginwithamazon/console/site/lwa/overview.html" target="_blank">developer.amazon.com → Login with Amazon</a> → Create a New Security Profile → copy <b>Client ID</b> and <b>Client Secret</b>.</li>
+    <li>Authorize your ads account against that profile to obtain a <b>refresh token</b> (the onboarding guide's "authorization grant" flow: you open an authorize URL with scope <code>advertising::campaign_management</code>, log in, and exchange the returned code for tokens — same curl pattern as Zoho step 5).</li>
+    <li><b>Profile ID:</b> once authorized, call <code>GET https://advertising-api.amazon.com/v2/profiles</code> with the access token — each marketplace (e.g. amazon.in) is one profile; copy its <code>profileId</code>.</li>
+  </ol>
+  <div class="map">Maps to Settings → Amazon Ads: <b>LWA Client ID</b>, <b>LWA Client Secret</b>, <b>Refresh Token</b>, <b>Profile ID</b>.</div>
+</section>
+
+<section id="support-desk">
+  <h2>Zoho Desk (support)</h2>
+  <div class="feeds">Feeds the Support agent · tickets, SLA, complaint themes</div>
+  <ol>
+    <li>Same Zoho Self Client flow as Books/Inventory (you can reuse the same client again).</li>
+    <li>Scopes for the code generation: <code>Desk.tickets.READ,Desk.basic.READ,Desk.search.READ</code> (add <code>Desk.tickets.WRITE</code> later for approval-gated replies).</li>
+    <li><b>Org ID:</b> in Zoho Desk go to <b>Setup (gear) → Developer Space → API</b> — the <code>orgId</code> is shown at the top.</li>
+  </ol>
+  <div class="map">Maps to Settings → Zoho Desk: <b>OAuth Client ID</b>, <b>OAuth Client Secret</b>, <b>Refresh Token</b>, <b>Org ID</b>.</div>
+</section>
+
+<div class="tip blue" style="margin-top:6px">
+  <b>Security notes.</b> Keys are stored locally in <code>data/settings.json</code> on this machine only (gitignored — they never reach the repo). Secret fields are masked everywhere in the UI and API after saving. Prefer read-only scopes; grant write scopes only for the specific actions you want the approval gate to control. Revoke any key instantly from the platform that issued it.
+</div>
+
+</main>
+</body>
+</html>
